@@ -9,7 +9,11 @@ export default defineConfig({
   testDir: "e2e",
   outputDir: "e2e/test-results",
   reporter: "list",
-  use: { baseURL: dashboard },
+  use: {
+    baseURL: dashboard,
+    trace: "retain-on-failure",
+    screenshot: "only-on-failure",
+  },
   webServer: [
     {
       command:

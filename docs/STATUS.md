@@ -32,3 +32,4 @@ A run of the real agent on CLM-1001, CLM-1003 and CLM-1005 approved all three: $
 - No sign-in, as the spec says for the pilot: anyone who can reach the API can sign off a payout as any handler.
 - A run that stops partway leaves its claim in progress until `uv run -m backend.seed` resets the queue.
 - On Windows, `npm run dev` didn't reload the backend after a change to `backend/` during the build; restart it after changing the backend.
+- The end-to-end test "an unknown claim says so" failed once, timing out with no heading, and then passed in eight runs in a row. The cause isn't known. Playwright now keeps a trace and a screenshot of any failure in `e2e/test-results/`, so the next one can be diagnosed.

@@ -19,6 +19,7 @@ JSON_COLUMNS = {
 }
 
 SCHEMA = """
+DROP TABLE IF EXISTS steps;
 DROP TABLE IF EXISTS claims;
 DROP TABLE IF EXISTS policies;
 DROP TABLE IF EXISTS customers;
@@ -78,6 +79,14 @@ CREATE TABLE claims (
     paid_at TEXT,
     signed_off_by TEXT,
     signed_off_at TEXT
+);
+
+CREATE TABLE steps (
+    step_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    claim_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    text TEXT NOT NULL,
+    created_at TEXT NOT NULL
 );
 """
 

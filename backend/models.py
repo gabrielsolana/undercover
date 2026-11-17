@@ -1,11 +1,12 @@
 """The shapes of the API's requests and responses."""
 
-from typing import Literal
+from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, model_validator
 
 Status = Literal["waiting", "in_progress", "waiting_for_sign_off", "decided"]
 Decision = Literal["approve", "decline", "refer"]
+StepKind = Literal["tool_call", "tool_result", "message"]
 
 
 class Item(BaseModel):
@@ -101,3 +102,36 @@ class Handler(BaseModel):
     name: str
     role: str
     can_approve_over_limit: bool
+
+
+class NewStep(BaseModel):
+    kind: StepKind
+    text: str
+
+
+class Step(BaseModel):
+    kind: StepKind
+    text: str
+    created_at: str
+
+
+class NewDecision(BaseModel):
+    decision: Decision
+    payout: Annotated[float, Field(ge=0)]
+    reason: Annotated[str, Field(min_length=1)]
+    policy_section: Annotated[str, Field(min_length=1)]
+
+    @model_validator(mode="after")
+    def only_an_approval_pays(self) -> Self:
+        """Check that a decline or a referral has a payout of 0."""
+        if self.decision != "approve" and self.payout != 0:
+            raise ValueError("Only an approval has a payout")
+        return self
+
+
+class Payment(BaseModel):
+    amount: Annotated[float, Field(gt=0)]
+
+
+class SignOff(BaseModel):
+    handler_id: str

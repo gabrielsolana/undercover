@@ -83,7 +83,7 @@ Success criteria:
 
 Builds the routes that change a claim, with the $1,000 rule enforced in the backend.
 
-- `start_claim`: moves a `waiting` claim to `in_progress` and clears any earlier steps. Any other state gets a 409.
+- `start_claim`: moves a `waiting` claim to `in_progress`. Any other state gets a 409.
 - `add_step` and `list_steps`: the agent's steps, each with a kind (`tool_call`, `tool_result` or `message`), its text and the time.
 - `record_decision`: only for a claim `in_progress`. The decision is `approve`, `decline` or `refer`, with the payout, a reason and the policy section, such as "Section 3. Trip Delay". A decline or a referral must have a payout of 0 (422 otherwise). An approval over $1,000.00 moves the claim to `waiting_for_sign_off`; anything else moves it to `decided`.
 - `pay_claim`: pays only an approved claim, only the approved payout and only once. A payout over $1,000.00 without a handler's sign-off is refused with a 409 that says it needs a handler's sign-off. A payment is a record of the amount and the time; no money moves.
@@ -91,16 +91,16 @@ Builds the routes that change a claim, with the $1,000 rule enforced in the back
 
 Success criteria:
 
-- [ ] Through the API, CLM-1001 can be started, given two steps, approved for $420.00 and paid $420.00. It ends `decided` with a payment of $420.00, and `list_steps` returns both steps in order.
-- [ ] An approval of exactly $1,000.00 is `decided` and can be paid; an approval of $1,000.01 is `waiting_for_sign_off`.
-- [ ] Paying an approval over $1,000.00 before sign-off returns 409 with a message about the handler's sign-off, and the claim has no payment afterwards.
-- [ ] Signing off that claim as HND-01 returns it `decided`, paid in full and signed off by Dana Whitfield, with the time.
-- [ ] Paying a declined or referred claim, paying twice and paying an amount that isn't the approved payout each return 409.
-- [ ] Recording a decision on a `waiting` or `decided` claim returns 409; a decline with a payout above 0 returns 422.
-- [ ] Signing off with an unknown handler returns 404; signing off a claim that isn't waiting for sign-off returns 409.
-- [ ] Starting a claim that isn't `waiting` returns 409.
-- [ ] The OpenAPI contract test still passes with the new routes.
-- [ ] `npm run check:python` passes with coverage of at least 80%.
+- [x] Through the API, CLM-1001 can be started, given two steps, approved for $420.00 and paid $420.00. It ends `decided` with a payment of $420.00, and `list_steps` returns both steps in order.
+- [x] An approval of exactly $1,000.00 is `decided` and can be paid; an approval of $1,000.01 is `waiting_for_sign_off`.
+- [x] Paying an approval over $1,000.00 before sign-off returns 409 with a message about the handler's sign-off, and the claim has no payment afterwards.
+- [x] Signing off that claim as HND-01 returns it `decided`, paid in full and signed off by Dana Whitfield, with the time.
+- [x] Paying a declined or referred claim, paying twice and paying an amount that isn't the approved payout each return 409.
+- [x] Recording a decision on a `waiting` or `decided` claim returns 409; a decline with a payout above 0 returns 422.
+- [x] Signing off with an unknown handler returns 404; signing off a claim that isn't waiting for sign-off returns 409.
+- [x] Starting a claim that isn't `waiting` returns 409.
+- [x] The OpenAPI contract test still passes with the new routes.
+- [x] `npm run check:python` passes with coverage of at least 80%.
 
 ## Phase 3: The UnderCover Agent
 

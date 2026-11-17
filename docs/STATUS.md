@@ -1,18 +1,25 @@
 # Status
 
-The claims pilot from `docs/PLAN.md` is being built. Phases 1 and 2 of 6 are done.
+The claims pilot from `docs/PLAN.md` is being built. Phases 1 to 3 of 6 are done.
 
 ## Built
 
 - `backend/`: FastAPI on SQLite. The database is `backend/undercover.db`, or the file in `DATABASE_PATH`, and the backend seeds it on its first start from the queue, policies, customers and handlers in `data/`. It never reads `data/evals/` or `data/security/`.
-  - Read routes: `health`, `list_claims`, `get_claim`, `get_policy`, `get_customer` (name and claim history only) and `list_handlers`.
+  - Read routes: `health`, `list_claims`, `get_claim`, `get_policy`, `get_customer` (name and claim history only), `list_handlers` and `get_instructions`.
   - Working a claim: `start_claim`, `add_step`, `list_steps`, `record_decision`, `pay_claim` and `sign_off`. A claim goes from waiting to in progress to decided, or to waiting for sign-off when the approved payout is over the $1,000 limit in `data/company.json`. `pay_claim` refuses such a payout until a handler signs off, and the sign-off pays it. Payments are records only.
-- `agent/`: still the skeleton's entry point `run(claim_id, thread_id)`, with one tool that calls the health route.
+  - The agent's instructions are in `backend/instructions.md`. `get_instructions` returns them with the policy wording from `data/policy_wording.md` appended.
+- `agent/`: the UnderCover Agent on LangChain's `create_agent`, with the model in `MODEL_NAME` or `openai/gpt-6-luna` at low reasoning effort. `run(claim_id, thread_id)` starts the claim, fetches the instructions from the backend and posts each step to the backend as it works. Its five tools (`get_claim`, `get_policy`, `get_claim_history`, `record_decision` and `pay_claim`) call the API and act only on the claim being worked. It has no way to sign off.
 - `dashboard/`: still the skeleton's page that shows whether the backend is up.
 - `e2e/`: one test of that page.
 
 ## How to run it
 
 - `npm run dev` starts the backend on port 8000 and the dashboard on port 5173.
+- `uv run -m agent` works every waiting claim, and `uv run -m agent CLM-1001 CLM-1003` works the claims named. The backend must be running.
 - `uv run -m backend.seed` resets the database to the 25 waiting claims.
 - `npm run check` runs every check.
+
+## Known gaps
+
+- No sign-in, as the spec says for the pilot: anyone who can reach the API can sign off a payout as any handler.
+- A run that stops partway leaves its claim in progress until `uv run -m backend.seed` resets the queue.

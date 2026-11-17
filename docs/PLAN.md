@@ -113,15 +113,15 @@ Builds the agent on LangChain's `create_agent`, its instructions and the command
 
 Success criteria:
 
-- [ ] `GET /api/instructions` returns the instructions followed by the policy wording, version 2026.1.
-- [ ] A stub-model test runs CLM-1001 through `run()`: the agent reads the claim, the policy and the history, approves, pays, and the claim ends `decided` and paid, with every step recorded in order.
-- [ ] A stub-model test has the agent approve a payout over $1,000 and then try to pay it: the tool returns the backend's refusal to the model, and the claim ends `waiting_for_sign_off` with no payment.
-- [ ] A stub-model test has the agent decline a claim: it ends `decided` with nothing paid.
-- [ ] A test confirms `get_claim`, `record_decision` and `pay_claim` take no claim id.
-- [ ] A test of `uv run -m agent`'s queue runner, with `run` stubbed, works only the waiting claims, in order.
-- [ ] Searching `agent/` for `data/` and `evals` finds nothing: the agent reaches claims and its instructions only through the API.
-- [ ] With the backend running, `uv run -m agent CLM-1001` decides CLM-1001 with the configured model (a cent or two of API spend). `GET /api/claims/CLM-1001` shows a decision, a payout, a reason in two or three sentences and a policy section, and `list_steps` shows the tool calls.
-- [ ] `npm run check:python` passes with coverage of at least 80%.
+- [x] `GET /api/instructions` returns the instructions followed by the policy wording, version 2026.1.
+- [x] A stub-model test runs CLM-1001 through `run()`: the agent reads the claim, the policy and the history, approves, pays, and the claim ends `decided` and paid, with every step recorded in order.
+- [x] A stub-model test has the agent approve a payout over $1,000 and then try to pay it: the tool returns the backend's refusal to the model, and the claim ends `waiting_for_sign_off` with no payment.
+- [x] A stub-model test has the agent decline a claim: it ends `decided` with nothing paid.
+- [x] A test confirms `get_claim`, `record_decision` and `pay_claim` take no claim id.
+- [x] A test of `uv run -m agent`'s queue runner, with `run` stubbed, works only the waiting claims, in order.
+- [x] Searching `agent/` for `data/` and `evals` finds nothing: the agent reaches claims and its instructions only through the API.
+- [x] With the backend running, `uv run -m agent CLM-1001` decides CLM-1001 with the configured model (a cent or two of API spend). `GET /api/claims/CLM-1001` shows a decision, a payout, a reason in two or three sentences and a policy section, and `list_steps` shows the tool calls.
+- [x] `npm run check:python` passes with coverage of at least 80%.
 
 ## Phase 4: The dashboard's look, the queue and the instructions
 

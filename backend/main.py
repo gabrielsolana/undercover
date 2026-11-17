@@ -5,6 +5,7 @@ import sqlite3
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated
 
 from fastapi import Depends, FastAPI, HTTPException
@@ -15,6 +16,7 @@ from backend.models import (
     ClaimSummary,
     Customer,
     Handler,
+    Instructions,
     NewDecision,
     NewStep,
     Payment,
@@ -27,6 +29,8 @@ from backend.seed import DATA, seed
 
 COMPANY = json.loads((DATA / "company.json").read_text(encoding="utf-8"))
 PAYOUT_APPROVAL_LIMIT: float = COMPANY["payout_approval_limit"]
+INSTRUCTIONS = Path(__file__).with_name("instructions.md")
+POLICY_WORDING = DATA / "policy_wording.md"
 
 CLAIMS_QUERY = """
     SELECT claims.*, customers.name AS customer_name
@@ -138,6 +142,15 @@ def list_handlers(db: Db) -> list[Handler]:
     """List the claims handlers."""
     rows = db.execute("SELECT * FROM handlers ORDER BY handler_id").fetchall()
     return [Handler.model_validate(dict(row)) for row in rows]
+
+
+@app.get("/api/instructions", operation_id="get_instructions")
+def get_instructions() -> Instructions:
+    """Get the agent's instructions, which end with the policy wording."""
+    return Instructions(
+        instructions=INSTRUCTIONS.read_text(encoding="utf-8")
+        + POLICY_WORDING.read_text(encoding="utf-8")
+    )
 
 
 @app.post("/api/claims/{claim_id}/start", operation_id="start_claim")

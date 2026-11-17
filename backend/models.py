@@ -104,6 +104,10 @@ class Handler(BaseModel):
     can_approve_over_limit: bool
 
 
+class Instructions(BaseModel):
+    instructions: str
+
+
 class NewStep(BaseModel):
     kind: StepKind
     text: str

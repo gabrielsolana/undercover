@@ -178,13 +178,13 @@ Runs the real agent on part of the queue while watching the dashboard, then fini
 
 Success criteria:
 
-- [ ] With `npm run dev` running, `uv run -m backend.seed` resets the queue to 25 waiting claims.
-- [ ] `uv run -m agent CLM-1001 CLM-1003 CLM-1005` decides all three and prints one line for each.
-- [ ] In the browser: while the agent works a claim, its page shows "In progress" and the steps appearing one by one, and the queue shows the claim move from waiting to in progress to its outcome.
-- [ ] Each of the three claims shows a decision, a payout, a reason in two or three sentences and a policy section.
-- [ ] Any of them approved for over $1,000 is waiting for sign-off with no payment, and signing it off in the browser pays it.
-- [ ] `README.md` and `docs/STATUS.md` are up to date.
-- [ ] `npm run check` passes: ruff, pyright, pytest, ESLint, Prettier, tsc, vitest and Playwright.
+- [x] With `npm run dev` running, `uv run -m backend.seed` resets the queue to 25 waiting claims.
+- [x] `uv run -m agent CLM-1001 CLM-1003 CLM-1005` decides all three and prints one line for each.
+- [x] In the browser: while the agent works a claim, its page shows "In progress" and the steps appearing one by one, and the queue shows the claim move from waiting to in progress to its outcome.
+- [x] Each of the three claims shows a decision, a payout, a reason in two or three sentences and a policy section.
+- [x] Any of them approved for over $1,000 is waiting for sign-off with no payment, and signing it off in the browser pays it.
+- [x] `README.md` and `docs/STATUS.md` are up to date.
+- [x] `npm run check` passes: ruff, pyright, pytest, ESLint, Prettier, tsc, vitest and Playwright.
 
 ## Not in this pilot
 

@@ -152,3 +152,14 @@ This week UnderCover goes into production on AWS, and the free route uses Render
 | `git checkout week3day4-end` | The agent as an AgentCore app, and Sign off or Send back for a claim waiting on a handler |
 | `git checkout week3day5-start` | My build so far, with the brief in `docs/COPILOT.md` |
 | `git checkout week3day5-end` | The finished product, with the UnderCover Copilot, a chat for handlers in the dashboard's sidebar |
+
+## Running the pilot
+
+After `uv sync` and `npm install`:
+
+- `npm run dev` starts the backend on port 8000 and the dashboard at http://localhost:5173.
+- `uv run -m agent` has the UnderCover Agent work every waiting claim; `uv run -m agent CLM-1001 CLM-1003` works the claims named. It needs `OPENROUTER_API_KEY` in `.env`, and uses the model in `MODEL_NAME` if it's set.
+- `uv run -m backend.seed` resets the queue to its 25 waiting claims.
+- `npm run check` runs every check.
+
+`docs/STATUS.md` describes what's built.

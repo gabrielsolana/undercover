@@ -1,6 +1,6 @@
 # Status
 
-The claims pilot from `docs/PLAN.md` is being built. Phases 1 to 3 of 6 are done.
+The claims pilot from `docs/PLAN.md` is being built. Phases 1 to 4 of 6 are done.
 
 ## Built
 
@@ -9,8 +9,10 @@ The claims pilot from `docs/PLAN.md` is being built. Phases 1 to 3 of 6 are done
   - Working a claim: `start_claim`, `add_step`, `list_steps`, `record_decision`, `pay_claim` and `sign_off`. A claim goes from waiting to in progress to decided, or to waiting for sign-off when the approved payout is over the $1,000 limit in `data/company.json`. `pay_claim` refuses such a payout until a handler signs off, and the sign-off pays it. Payments are records only.
   - The agent's instructions are in `backend/instructions.md`. `get_instructions` returns them with the policy wording from `data/policy_wording.md` appended.
 - `agent/`: the UnderCover Agent on LangChain's `create_agent`, with the model in `MODEL_NAME` or `openai/gpt-6-luna` at low reasoning effort. `run(claim_id, thread_id)` starts the claim, fetches the instructions from the backend and posts each step to the backend as it works. Its five tools (`get_claim`, `get_policy`, `get_claim_history`, `record_decision` and `pay_claim`) call the API and act only on the claim being worked. It has no way to sign off.
-- `dashboard/`: still the skeleton's page that shows whether the backend is up.
-- `e2e/`: one test of that page.
+- `dashboard/`: React in UnderCover's brand, in light and dark mode following the system setting. The page is picked from the URL path, with no router library.
+  - `/`: the queue, with the count of claims in each state and every claim with its state, decision and payout. It refreshes every two seconds. On a phone each claim is a card.
+  - `/instructions`: the agent's instructions, read only.
+- `e2e/`: Playwright tests of the queue and the instructions. They run on a backend (port 8001) and a dashboard (port 5174) of their own, on a freshly seeded `e2e/undercover-e2e.db`, so they never touch the database `npm run dev` uses.
 
 ## How to run it
 

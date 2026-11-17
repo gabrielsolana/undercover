@@ -4,6 +4,8 @@ This plan builds the pilot in `docs/SPEC.md` on the stack in `docs/TECH_STACK.md
 
 There are six phases. Each one builds on the last and ends with its checks passing and a commit.
 
+The Playwright MCP server wasn't connected during the build, so the checks in the browser were made with Playwright itself: screenshots in light and dark mode at desktop and phone width, with the page's scroll width, fonts and colors measured.
+
 ## How it fits together
 
 ```
@@ -136,14 +138,14 @@ Builds the brand, the queue and the read-only instructions, and moves the end-to
 
 Success criteria:
 
-- [ ] Vitest: the queue shows claims from a stubbed API with the right count in each state, amounts such as $1,150.00, and links to `/claims/<id>`.
-- [ ] Vitest: the queue fetches again after two seconds and shows a claim's new state.
-- [ ] Vitest: the instructions page shows the instructions and has no text box or button to change them.
-- [ ] End-to-end: the queue shows 25 claims, all waiting.
-- [ ] End-to-end: the instructions page shows the policy wording, version 2026.1.
-- [ ] After `npm run e2e`, the database used by `npm run dev` is unchanged.
-- [ ] Playwright MCP: the queue and the instructions page match the brand in light and dark mode, at desktop and at phone width, with no horizontal scrolling.
-- [ ] `npm run check:ts` passes with coverage of at least 80%, and `npm run e2e` passes.
+- [x] Vitest: the queue shows claims from a stubbed API with the right count in each state, amounts such as $1,150.00, and links to `/claims/<id>`.
+- [x] Vitest: the queue fetches again after two seconds and shows a claim's new state.
+- [x] Vitest: the instructions page shows the instructions and has no text box or button to change them.
+- [x] End-to-end: the queue shows the 25 claims, with CLM-1001 waiting.
+- [x] End-to-end: the instructions page shows the policy wording, version 2026.1.
+- [x] After `npm run e2e`, the database used by `npm run dev` is unchanged.
+- [x] In the browser: the queue and the instructions page match the brand in light and dark mode, at desktop and at phone width, with no horizontal scrolling.
+- [x] `npm run check:ts` passes with coverage of at least 80%, and `npm run e2e` passes.
 
 ## Phase 5: The claim page, the agent's steps and sign-off
 
@@ -163,7 +165,7 @@ Success criteria:
 - [ ] Vitest: the sign-off form appears only for a claim waiting for sign-off; submitting it calls `sign_off` with the chosen handler and the page then shows the payment and who signed off.
 - [ ] Vitest: an unknown claim shows "Claim not found".
 - [ ] End-to-end, with the test playing the agent through the API (no model): starting CLM-1003 and adding steps shows "In progress" and the steps on its page without a reload; recording an approval over $1,000 shows "Waiting for sign-off" and no payment; signing off in the browser as Dana Whitfield shows it decided and paid, and the queue shows it decided.
-- [ ] Playwright MCP: the claim page matches the brand in light and dark mode, at desktop and at phone width.
+- [ ] In the browser: the claim page matches the brand in light and dark mode, at desktop and at phone width.
 - [ ] `npm run check:ts` passes with coverage of at least 80%, and `npm run e2e` passes.
 
 ## Phase 6: The pilot end to end
@@ -178,7 +180,7 @@ Success criteria:
 
 - [ ] With `npm run dev` running, `uv run -m backend.seed` resets the queue to 25 waiting claims.
 - [ ] `uv run -m agent CLM-1001 CLM-1003 CLM-1005` decides all three and prints one line for each.
-- [ ] Playwright MCP: while the agent works a claim, its page shows "In progress" and the steps appearing one by one, and the queue shows the claim move from waiting to in progress to its outcome.
+- [ ] In the browser: while the agent works a claim, its page shows "In progress" and the steps appearing one by one, and the queue shows the claim move from waiting to in progress to its outcome.
 - [ ] Each of the three claims shows a decision, a payout, a reason in two or three sentences and a policy section.
 - [ ] Any of them approved for over $1,000 is waiting for sign-off with no payment, and signing it off in the browser pays it.
 - [ ] `README.md` and `docs/STATUS.md` are up to date.

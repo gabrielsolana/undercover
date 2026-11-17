@@ -114,6 +114,7 @@ class NewStep(BaseModel):
 
 
 class Step(BaseModel):
+    step_id: int
     kind: StepKind
     text: str
     created_at: str

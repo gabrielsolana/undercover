@@ -1,9 +1,12 @@
+import { ClaimPage } from "./ClaimPage";
 import { InstructionsPage } from "./InstructionsPage";
 import { QueuePage } from "./QueuePage";
 
 function page(path: string) {
   if (path === "/") return <QueuePage />;
   if (path === "/instructions") return <InstructionsPage />;
+  const claimId = /^\/claims\/([\w-]+)$/.exec(path)?.[1];
+  if (claimId) return <ClaimPage claimId={claimId} />;
   return (
     <div className="page-title">
       <h1>Page not found</h1>

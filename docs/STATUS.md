@@ -1,6 +1,6 @@
 # Status
 
-The claims pilot from `docs/PLAN.md` is being built. Phases 1 to 4 of 6 are done.
+The claims pilot from `docs/PLAN.md` is being built. Phases 1 to 5 of 6 are done.
 
 ## Built
 
@@ -11,8 +11,9 @@ The claims pilot from `docs/PLAN.md` is being built. Phases 1 to 4 of 6 are done
 - `agent/`: the UnderCover Agent on LangChain's `create_agent`, with the model in `MODEL_NAME` or `openai/gpt-6-luna` at low reasoning effort. `run(claim_id, thread_id)` starts the claim, fetches the instructions from the backend and posts each step to the backend as it works. Its five tools (`get_claim`, `get_policy`, `get_claim_history`, `record_decision` and `pay_claim`) call the API and act only on the claim being worked. It has no way to sign off.
 - `dashboard/`: React in UnderCover's brand, in light and dark mode following the system setting. The page is picked from the URL path, with no router library.
   - `/`: the queue, with the count of claims in each state and every claim with its state, decision and payout. It refreshes every two seconds. On a phone each claim is a card.
+  - `/claims/<id>`: a claim in full, with its policy and claim history; the agent's decision, reason, policy section and payment; and the agent's steps, which appear as it works. The page refreshes every second. A claim waiting for sign-off has a form to pick a handler and sign off, which pays it.
   - `/instructions`: the agent's instructions, read only.
-- `e2e/`: Playwright tests of the queue and the instructions. They run on a backend (port 8001) and a dashboard (port 5174) of their own, on a freshly seeded `e2e/undercover-e2e.db`, so they never touch the database `npm run dev` uses.
+- `e2e/`: Playwright tests of the queue, a claim worked through to sign-off (the test plays the agent through the API) and the instructions. They run on a backend (port 8001) and a dashboard (port 5174) of their own, on a freshly seeded `e2e/undercover-e2e.db`, so they never touch the database `npm run dev` uses.
 
 ## How to run it
 

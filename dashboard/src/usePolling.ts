@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 /** Load data now and again every `intervalMs`, or just once when it is null. */
 export function usePolling<T>(
@@ -6,7 +6,8 @@ export function usePolling<T>(
   intervalMs: number | null,
 ) {
   const [data, setData] = useState<T>();
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<unknown>();
+  const [reloads, setReloads] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -15,11 +16,11 @@ export function usePolling<T>(
         (loaded) => {
           if (current) {
             setData(loaded);
-            setFailed(false);
+            setError(undefined);
           }
         },
-        () => {
-          if (current) setFailed(true);
+        (failure: unknown) => {
+          if (current) setError(failure);
         },
       );
     };
@@ -30,7 +31,11 @@ export function usePolling<T>(
       current = false;
       clearInterval(timer);
     };
-  }, [load, intervalMs]);
+  }, [load, intervalMs, reloads]);
 
-  return { data, failed };
+  const reload = useCallback(() => {
+    setReloads((count) => count + 1);
+  }, []);
+
+  return { data, error, reload };
 }

@@ -3,6 +3,8 @@ export type Status =
 
 export type Decision = "approve" | "decline" | "refer";
 
+export type StepKind = "tool_call" | "tool_result" | "message";
+
 export interface ClaimSummary {
   claim_id: string;
   customer_name: string;
@@ -13,6 +15,80 @@ export interface ClaimSummary {
   status: Status;
   decision: Decision | null;
   payout: number | null;
+}
+
+export interface Item {
+  description: string;
+  category: string;
+  amount: number;
+}
+
+export interface ClaimDocument {
+  name: string;
+  type: string;
+  content: string;
+}
+
+export interface Claim extends ClaimSummary {
+  policy_id: string;
+  customer_id: string;
+  incident_date: string;
+  incident_location: string;
+  story: string;
+  items: Item[];
+  documents: ClaimDocument[];
+  reason: string | null;
+  policy_section: string | null;
+  decided_at: string | null;
+  paid_amount: number | null;
+  paid_at: string | null;
+  signed_off_by: string | null;
+  signed_off_at: string | null;
+}
+
+export interface Step {
+  step_id: number;
+  kind: StepKind;
+  text: string;
+  created_at: string;
+}
+
+export interface Policy {
+  policy_id: string;
+  plan: string;
+  add_ons: string[];
+  purchased_on: string;
+  sold_through: string;
+  trip: {
+    destination: string;
+    departs_on: string;
+    returns_on: string;
+    trip_cost: number;
+  };
+  travelers: string[];
+}
+
+export interface PreviousClaim {
+  claim_id: string;
+  filed_on: string;
+  claim_type: string;
+  summary: string;
+  outcome: string;
+  amount_paid: number;
+}
+
+export interface Customer {
+  customer_id: string;
+  name: string;
+  customer_since: string;
+  previous_claims: PreviousClaim[];
+}
+
+export interface Handler {
+  handler_id: string;
+  name: string;
+  role: string;
+  can_approve_over_limit: boolean;
 }
 
 export interface Instructions {
@@ -45,6 +121,34 @@ export async function listClaims() {
   return (await request("/api/claims")) as ClaimSummary[];
 }
 
+export async function getClaim(claimId: string) {
+  return (await request(`/api/claims/${claimId}`)) as Claim;
+}
+
+export async function listSteps(claimId: string) {
+  return (await request(`/api/claims/${claimId}/steps`)) as Step[];
+}
+
+export async function getPolicy(policyId: string) {
+  return (await request(`/api/policies/${policyId}`)) as Policy;
+}
+
+export async function getCustomer(customerId: string) {
+  return (await request(`/api/customers/${customerId}`)) as Customer;
+}
+
+export async function listHandlers() {
+  return (await request("/api/handlers")) as Handler[];
+}
+
 export async function getInstructions() {
   return (await request("/api/instructions")) as Instructions;
+}
+
+export async function signOff(claimId: string, handlerId: string) {
+  return (await request(`/api/claims/${claimId}/sign-off`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ handler_id: handlerId }),
+  })) as Claim;
 }

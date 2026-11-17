@@ -331,6 +331,269 @@ td.amount {
   }
 }
 
+/* A claim */
+
+.stack {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+
+.stack > p,
+.stack > blockquote {
+  margin: 0;
+}
+
+.claim-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+}
+
+.lede {
+  font-size: 1.15rem;
+  margin: 0;
+}
+
+.page-title p {
+  margin: 0;
+}
+
+.claim-layout {
+  display: grid;
+  gap: 20px;
+  align-items: start;
+}
+
+.column {
+  display: grid;
+  gap: 20px;
+  min-width: 0;
+}
+
+@media (min-width: 960px) {
+  .claim-layout {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.decision-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.payout {
+  font-size: 1.5rem;
+  font-weight: 500;
+}
+
+.notice {
+  background: var(--coral);
+  color: var(--midnight);
+  border-radius: 10px;
+  padding: 10px 14px;
+  font-weight: 500;
+}
+
+.paid {
+  color: var(--sea-green-ink);
+  font-weight: 600;
+}
+
+.sign-off {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+
+.sign-off label {
+  display: grid;
+  gap: 4px;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+select,
+button {
+  font: inherit;
+  border-radius: 10px;
+  padding: 8px 14px;
+}
+
+select {
+  background: var(--page);
+  color: var(--ink);
+  border: none;
+}
+
+button {
+  background: var(--sea-green);
+  color: var(--midnight);
+  border: none;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.sign-off .alert {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.story {
+  margin: 0;
+  font-family: var(--serif);
+  font-size: 1.3rem;
+  line-height: 1.45;
+}
+
+.items caption {
+  padding-left: 0;
+}
+
+.items th:first-child,
+.items td:first-child {
+  padding-left: 0;
+}
+
+.items tfoot th,
+.items tfoot td {
+  font-weight: 600;
+  color: var(--ink);
+  font-size: 1rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+h3 {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.document,
+.step details {
+  background: var(--stripe);
+  border-radius: 10px;
+  padding: 10px 14px;
+}
+
+.document summary,
+.step summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+
+.document p {
+  margin: 8px 0 0;
+}
+
+.facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.facts dt {
+  color: var(--muted);
+}
+
+.facts dd {
+  margin: 0;
+}
+
+.history {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 6px;
+}
+
+/* The agent's steps */
+
+.working {
+  color: var(--cerulean);
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  .working {
+    color: #5cc6ea;
+  }
+}
+
+.steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+
+.step {
+  display: grid;
+  gap: 4px;
+}
+
+.step p {
+  margin: 0;
+}
+
+.step-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.85rem;
+}
+
+.step-kind {
+  font-weight: 600;
+}
+
+.step-kind::before {
+  content: "";
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 8px;
+  vertical-align: 1px;
+}
+
+.step-tool_call .step-kind::before {
+  background: var(--marigold);
+}
+
+.step-tool_result .step-kind::before {
+  background: var(--coral);
+}
+
+.step-message .step-kind::before {
+  background: var(--sea-green);
+}
+
+.step-call {
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.step-result {
+  margin: 8px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-size: 0.8rem;
+  max-height: 320px;
+  overflow-y: auto;
+}
+
 /* The instructions */
 
 .instructions {

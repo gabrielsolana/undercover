@@ -4,7 +4,8 @@ import { STATUSES, claimType, money } from "./format";
 import { usePolling } from "./usePolling";
 
 export function QueuePage() {
-  const { data: claims, failed } = usePolling(listClaims, 2000);
+  const { data: claims, error } = usePolling(listClaims, 2000);
+  const failed = error !== undefined;
 
   return (
     <>

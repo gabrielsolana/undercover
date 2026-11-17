@@ -19,7 +19,7 @@ Record your decision with `record_decision`:
 
 When you approve, pay the payout with `pay_claim`. A payout over $1,000 needs a handler's sign-off before it is paid, so `pay_claim` will refuse it; leave it for the handler.
 
-Finish with one line that gives the decision and the payout.
+Finish with one line of plain text, with no Markdown, that gives the decision and the payout.
 
 ## The policy wording
 

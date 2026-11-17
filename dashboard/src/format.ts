@@ -33,3 +33,24 @@ export function claimType(type: string) {
   const words = type.replaceAll("_", " ");
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
+
+/** A calendar date such as 2026-06-24, written as Jun 24, 2026. */
+export function day(date: string) {
+  return new Date(`${date}T00:00:00`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
+}
+
+/** A moment such as 2026-06-24T10:15:00+00:00, in the viewer's time zone. */
+export function moment(timestamp: string) {
+  return new Date(timestamp).toLocaleString("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+  });
+}
+
+export function timeOfDay(timestamp: string) {
+  return new Date(timestamp).toLocaleTimeString("en-US");
+}

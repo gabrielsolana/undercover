@@ -153,20 +153,20 @@ Builds the page for one claim, where handlers read it in full, watch the agent w
 
 - The claim: the story, the items with their amounts, the documents, the policy (plan, add-ons, trip dates, trip cost and travelers) and the customer's claim history.
 - The agent's decision: approved, declined or referred, the payout, the reason and the policy section, with the payment and the sign-off when there are any.
-- The agent's steps as a timeline, refreshed every second while the claim is in progress, so they appear as the agent works. Tool results are long, so each one opens on a click.
+- The agent's steps as a timeline, refreshed every second so they appear as the agent works. The page keeps refreshing after the decision, because the agent still pays the claim and writes its closing message. Tool results are long, so each one opens on a click.
 - Sign-off: when a claim is waiting for sign-off, a choice of handler and a button that says "Sign off and pay $3,750.00", for example. Once signed off, the page shows who signed off and the payment.
 - An unknown claim shows "Claim not found".
 
 Success criteria:
 
-- [ ] Vitest: the claim page shows the story, the items, the documents, the policy and the claim history from a stubbed API.
-- [ ] Vitest: a decided claim shows its decision, payout, reason, policy section and payment.
-- [ ] Vitest: new steps appear as polling returns them, and polling stops once the claim leaves `in_progress`.
-- [ ] Vitest: the sign-off form appears only for a claim waiting for sign-off; submitting it calls `sign_off` with the chosen handler and the page then shows the payment and who signed off.
-- [ ] Vitest: an unknown claim shows "Claim not found".
-- [ ] End-to-end, with the test playing the agent through the API (no model): starting CLM-1003 and adding steps shows "In progress" and the steps on its page without a reload; recording an approval over $1,000 shows "Waiting for sign-off" and no payment; signing off in the browser as Dana Whitfield shows it decided and paid, and the queue shows it decided.
-- [ ] In the browser: the claim page matches the brand in light and dark mode, at desktop and at phone width.
-- [ ] `npm run check:ts` passes with coverage of at least 80%, and `npm run e2e` passes.
+- [x] Vitest: the claim page shows the story, the items, the documents, the policy and the claim history from a stubbed API.
+- [x] Vitest: a decided claim shows its decision, payout, reason, policy section and payment.
+- [x] Vitest: new steps and the decision appear as polling returns them, without a reload.
+- [x] Vitest: the sign-off form appears only for a claim waiting for sign-off; submitting it calls `sign_off` with the chosen handler and the page then shows the payment and who signed off.
+- [x] Vitest: an unknown claim shows "Claim not found".
+- [x] End-to-end, with the test playing the agent through the API (no model): starting CLM-1003 and adding steps shows "In progress" and the steps on its page without a reload; recording an approval over $1,000 shows "Waiting for sign-off" and no payment; signing off in the browser as Dana Whitfield shows it decided and paid, and the queue shows it decided.
+- [x] In the browser: the claim page matches the brand in light and dark mode, at desktop and at phone width.
+- [x] `npm run check:ts` passes with coverage of at least 80%, and `npm run e2e` passes.
 
 ## Phase 6: The pilot end to end
 

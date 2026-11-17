@@ -25,6 +25,7 @@ def test_work_a_claim_through_to_payment(client):
     steps = client.get("/api/claims/CLM-1001/steps").json()
     assert [step["text"] for step in steps] == ["get_claim()", "CLM-1001"]
     assert steps[0]["kind"] == "tool_call"
+    assert steps[0]["step_id"] < steps[1]["step_id"]
 
     decided = client.post(
         "/api/claims/CLM-1001/decision",

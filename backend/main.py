@@ -169,12 +169,17 @@ def add_step(claim_id: str, step: NewStep, db: Db) -> Step:
     """Add a step to the record of the agent's work on a claim."""
     fetch_claim(db, claim_id)
     created_at = now()
-    db.execute(
+    cursor = db.execute(
         "INSERT INTO steps (claim_id, kind, text, created_at) VALUES (?, ?, ?, ?)",
         (claim_id, step.kind, step.text, created_at),
     )
     db.commit()
-    return Step(kind=step.kind, text=step.text, created_at=created_at)
+    return Step(
+        step_id=cursor.lastrowid or 0,
+        kind=step.kind,
+        text=step.text,
+        created_at=created_at,
+    )
 
 
 @app.get("/api/claims/{claim_id}/steps", operation_id="list_steps")
@@ -182,7 +187,7 @@ def list_steps(claim_id: str, db: Db) -> list[Step]:
     """List the agent's steps on a claim, oldest first."""
     fetch_claim(db, claim_id)
     rows = db.execute(
-        "SELECT kind, text, created_at FROM steps WHERE claim_id = ? ORDER BY step_id",
+        "SELECT * FROM steps WHERE claim_id = ? ORDER BY step_id",
         (claim_id,),
     ).fetchall()
     return [Step.model_validate(dict(row)) for row in rows]

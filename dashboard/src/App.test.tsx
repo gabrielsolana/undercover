@@ -11,7 +11,13 @@ afterEach(() => {
 
 function visit(path: string) {
   window.history.pushState({}, "", path);
-  stubFetch((url) => (url === "/api/claims" ? [] : { instructions: "" }));
+  const replies: Record<string, unknown> = {
+    "/api/claims": [],
+    "/api/instructions": { instructions: "" },
+  };
+  stubFetch(
+    (url) => replies[url] ?? Response.json({ detail: "No" }, { status: 404 }),
+  );
   render(<App />);
 }
 
@@ -29,6 +35,14 @@ it("shows the instructions at /instructions", () => {
   ).toBeDefined();
   const current = screen.getByRole("link", { name: "Agent instructions" });
   expect(current.getAttribute("aria-current")).toBe("page");
+});
+
+it("shows a claim at /claims/<id>", async () => {
+  visit("/claims/CLM-1001");
+  expect(
+    await screen.findByRole("heading", { name: "Claim not found" }),
+  ).toBeDefined();
+  expect(screen.getByText(/There is no claim CLM-1001/)).toBeDefined();
 });
 
 it("shows a page not found for any other path", () => {

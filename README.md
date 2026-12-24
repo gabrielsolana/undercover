@@ -153,13 +153,13 @@ This week UnderCover goes into production on AWS, and the free route uses Render
 | `git checkout week3day5-start` | My build so far, with the brief in `docs/COPILOT.md` |
 | `git checkout week3day5-end` | The finished product, with the UnderCover Copilot, a chat for handlers in the dashboard's sidebar |
 
-## Running the pilot
+## Running the harness
 
 After `uv sync` and `npm install`:
 
 - `npm run dev` starts the backend on port 8000 and the dashboard at http://localhost:5173.
-- `uv run -m agent` has the UnderCover Agent work every waiting claim; `uv run -m agent CLM-1001 CLM-1003` works the claims named. It needs `OPENROUTER_API_KEY` in `.env`, and uses the model in `MODEL_NAME` if it's set.
-- `uv run -m backend.seed` resets the queue to its 25 waiting claims.
-- `npm run check` runs every check.
+- `uv run -m agent --limit 5` works up to five waiting claims. `uv run -m agent` works the whole waiting queue; `uv run -m agent CLM-1001` works one named waiting claim. Follow the worklist on the queue page.
+- Agent runs need `OPENROUTER_API_KEY` in `.env` and can incur model charges. The default is `deepseek/deepseek-v4.1-flash`; set `MODEL_NAME` to override it.
+- `uv run -m backend.seed` resets the queue to 25 waiting claims and clears recorded work. `npm run check` runs the checks without a model provider.
 
-`docs/STATUS.md` describes what's built.
+See [the current status](docs/STATUS.md) and [the harness plan](docs/PLAN_HARNESS.md).

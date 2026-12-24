@@ -2,7 +2,7 @@
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation
 from http import HTTPStatus
 from typing import Literal, cast
@@ -173,7 +173,8 @@ class OllamaModelInfo(BaseModel):
 
 class OpenRouterModelInfo(BaseModel):
     id: str
-    pricing: dict[str, str] = Field(default_factory=dict)
+    context_length: int | None = None
+    pricing: dict[str, object] = Field(default_factory=dict)
     supported_parameters: list[str] = Field(default_factory=list)
 
 
@@ -206,20 +207,23 @@ def check_ollama(settings: ModelSettings, client: httpx.Client) -> None:
         )
 
 
-def zero_cost(pricing: dict[str, str]) -> bool:
-    """Fail closed on missing, unknown or nonzero text pricing."""
+def zero_cost(pricing: dict[str, object]) -> bool:
+    """Fail closed on unknown or nonzero text pricing and price overrides."""
+    prices = (
+        pricing.get("prompt"),
+        pricing.get("completion"),
+        pricing.get("request", "0"),
+    )
     try:
-        return (
-            Decimal(pricing["prompt"]) == 0
-            and Decimal(pricing["completion"]) == 0
-            and Decimal(pricing.get("request", "0")) == 0
+        return not pricing.get("overrides") and all(
+            isinstance(price, str) and Decimal(price) == 0 for price in prices
         )
-    except (KeyError, InvalidOperation):
+    except InvalidOperation:
         return False
 
 
-def check_openrouter_free(settings: ModelSettings, client: httpx.Client) -> None:
-    """Verify that a named free model is listed with zero price and tools."""
+def free_tool_models(client: httpx.Client) -> list[OpenRouterModelInfo]:
+    """Read currently listed :free models with zero text costs and tools."""
     try:
         response = client.get(f"{OPENROUTER_URL}/models", timeout=10).raise_for_status()
         catalog = OpenRouterCatalog.model_validate_json(response.content)
@@ -227,20 +231,33 @@ def check_openrouter_free(settings: ModelSettings, client: httpx.Client) -> None
         raise ConfigurationError(
             "Unable to verify the free OpenRouter model catalog."
         ) from error
-    entry = next((item for item in catalog.data if item.id == settings.name), None)
-    if (
-        entry is None
-        or "tools" not in entry.supported_parameters
-        or not zero_cost(entry.pricing)
-    ):
-        raise ConfigurationError(
-            "The selected model is not currently listed as free with tool calling."
-        )
+    return [
+        entry
+        for entry in catalog.data
+        if FREE_MODEL.fullmatch(entry.id)
+        and "tools" in entry.supported_parameters
+        and zero_cost(entry.pricing)
+    ]
+
+
+def free_router_alternate(settings: ModelSettings, client: httpx.Client) -> ChatOpenAI:
+    """Pick one named alternative for the free router, preferring more context."""
+    candidates = free_tool_models(client)
+    if not candidates:
+        raise ConfigurationError("No alternative free model with tools is listed.")
+    alternate = max(candidates, key=lambda entry: entry.context_length or 0)
+    return replace(settings, name=alternate.id).make_model(client)
 
 
 def preflight(settings: ModelSettings, client: httpx.Client) -> None:
     """Check provider metadata only; never send claim data during validation."""
     if settings.local:
         check_ollama(settings, client)
-    elif settings.provider == "openrouter-free" and settings.name != FREE_ROUTER:
-        check_openrouter_free(settings, client)
+    elif (
+        settings.provider == "openrouter-free"
+        and settings.name != FREE_ROUTER
+        and not any(entry.id == settings.name for entry in free_tool_models(client))
+    ):
+        raise ConfigurationError(
+            "The selected model is not currently listed as free with tool calling."
+        )

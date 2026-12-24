@@ -21,8 +21,8 @@ After `uv sync` and `npm install`:
 
 ## Verification and limits
 
-- `npm run check` passed: 80 Python tests, 26 Vitest tests, and 7 Playwright tests. Coverage was 94.86% in Python and 100% of dashboard statements. The development database checksum was unchanged.
+- `npm run check` passed: 84 Python tests, 26 Vitest tests, and 7 Playwright tests. Coverage was 95.00% in Python and 100% of dashboard statements. The development database checksum was unchanged.
 - Stub tests cover provider selection and tool calls, a shared call budget, quota interruption, the five-claim cap, planner fallback, retries, handoffs, sign-off and payment reconciliation. Playwright exercises the live worklist, a requeued claim, guidance reads, both prompts and sign-off, with layout checks at phone and desktop widths.
-- An earlier paid run used a five-claim cap on the development database. Live free and Ollama smoke tests on isolated databases remain pending. The harness has not been scored against the held-out decisions.
+- An earlier paid run used a five-claim cap on the development database. The first isolated OpenRouter Free trial completed one of ten planned claims before an HTTP 404; billing could not be attributed from the key's aggregate usage. The router now tries one verified `:free` alternative in the same run. This recovery is covered by stub tests, not yet by a live repeat. Ollama's live smoke test and held-out evaluation remain pending.
 - Runs are sequential. If the CLI or backend stops mid-run, a later run start reconciles the old attempt after its lease expires (up to three minutes after its last renewal). The model conversation does not resume. Stop and investigate persistent backend failures instead of reseeding over them.
 - No sign-in, real payments or customer messages. Do not expose the local pilot API publicly; any client that can reach it can submit sign-off as an eligible handler.

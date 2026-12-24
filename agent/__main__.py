@@ -3,13 +3,21 @@
 import argparse
 import os
 import sys
+from functools import partial
 
 import httpx
 from dotenv import load_dotenv
 
 from agent import tools
 from agent.model_calls import ModelCalls, ProviderInterrupted
-from agent.providers import PROVIDERS, ConfigurationError, preflight, resolve_settings
+from agent.providers import (
+    FREE_ROUTER,
+    PROVIDERS,
+    ConfigurationError,
+    free_router_alternate,
+    preflight,
+    resolve_settings,
+)
 from agent.queue import run_queue, summarize
 from backend.run_models import NewRun
 
@@ -51,7 +59,13 @@ def main(argv: list[str]) -> int:
         with httpx.Client(trust_env=not settings.local) as inference:
             preflight(settings, inference)
             print(f"Provider: {settings.provider}. Model: {settings.name}.", flush=True)
-            calls = ModelCalls(settings.max_calls)
+            fallback = (
+                partial(free_router_alternate, settings, inference)
+                if settings.provider == "openrouter-free"
+                and settings.name == FREE_ROUTER
+                else None
+            )
+            calls = ModelCalls(settings.max_calls, fallback=fallback)
             with tools.backend() as client:
                 run = run_queue(
                     client,

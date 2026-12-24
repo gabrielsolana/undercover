@@ -1,5 +1,6 @@
 """Count and limit provider calls across the planner and all claim workers."""
 
+import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
@@ -8,9 +9,13 @@ from threading import Lock
 from time import sleep
 
 from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse
-from openai import APIConnectionError, APIStatusError, RateLimitError
+from langchain_openai import ChatOpenAI
+from openai import APIConnectionError, APIStatusError, NotFoundError, RateLimitError
+
+from agent.providers import ConfigurationError
 
 MAX_RETRY_WAIT = 5
+REQUEST_ID = re.compile(r"[A-Za-z0-9_.-]{1,64}")
 
 
 class ProviderInterrupted(RuntimeError):
@@ -51,10 +56,14 @@ def provider_error(error: APIStatusError) -> str | None:
 class ModelCalls(AgentMiddleware):
     """Apply one shared budget and at most one bounded rate-limit retry per call."""
 
-    def __init__(self, limit: int | None):
+    def __init__(
+        self, limit: int | None, *, fallback: Callable[[], ChatOpenAI] | None = None
+    ):
         self.limit = limit
         self.used = 0
         self.lock = Lock()
+        self.fallback = fallback
+        self.alternate: ChatOpenAI | None = None
 
     def reserve(self) -> None:
         with self.lock:
@@ -65,20 +74,51 @@ class ModelCalls(AgentMiddleware):
                 )
             self.used += 1
 
+    def call_with_rate_retry(
+        self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
+    ) -> ModelResponse:
+        self.reserve()
+        try:
+            return handler(request)
+        except RateLimitError as error:
+            delay = retry_delay(error.response.headers.get("Retry-After"))
+            if not 0 <= delay <= MAX_RETRY_WAIT:
+                raise
+            self.reserve()
+            sleep(delay)
+            return handler(request)
+
+    def call(
+        self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
+    ) -> ModelResponse:
+        if self.alternate is not None:
+            return self.call_with_rate_retry(
+                request.override(model=self.alternate), handler
+            )
+        try:
+            return self.call_with_rate_retry(request, handler)
+        except NotFoundError as error:
+            if self.fallback is None:
+                raise
+            try:
+                self.alternate = self.fallback()
+            except ConfigurationError as unavailable:
+                raise ProviderInterrupted(
+                    f"Free router unavailable (HTTP 404). {unavailable}"
+                ) from error
+            print(
+                f"Free router returned HTTP 404. Using {self.alternate.model_name}.",
+                flush=True,
+            )
+            return self.call_with_rate_retry(
+                request.override(model=self.alternate), handler
+            )
+
     def wrap_model_call(
         self, request: ModelRequest, handler: Callable[[ModelRequest], ModelResponse]
     ) -> ModelResponse:
         try:
-            self.reserve()
-            try:
-                return handler(request)
-            except RateLimitError as error:
-                delay = retry_delay(error.response.headers.get("Retry-After"))
-                if not 0 <= delay <= MAX_RETRY_WAIT:
-                    raise
-                self.reserve()
-                sleep(delay)
-                return handler(request)
+            return self.call(request, handler)
         except APIConnectionError as error:
             raise ProviderInterrupted(
                 "The model provider did not respond. Check it before starting again."
@@ -87,7 +127,13 @@ class ModelCalls(AgentMiddleware):
             message = provider_error(error)
             if message is None:
                 raise
-            raise ProviderInterrupted(message) from error
+            request_id = error.response.headers.get("x-request-id", "")
+            trace = (
+                f", request {request_id}" if REQUEST_ID.fullmatch(request_id) else ""
+            )
+            raise ProviderInterrupted(
+                f"{message} (HTTP {error.status_code}{trace})"
+            ) from error
 
     def summary(self) -> str:
         limit = f" / {self.limit}" if self.limit is not None else ""

@@ -2,7 +2,7 @@
 
 The claims pilot from `docs/PLAN.md` is built: all six phases are done.
 
-The harness build is in progress. Run storage, retries, payout reconciliation and section lookup are in place. The CLI still uses the pilot ordering.
+The harness build is in progress. The queue planner, scoped workers and final reconciliation are in place. The dashboard worklist is next.
 ## Built
 
 - `backend/`: FastAPI on SQLite. The database is `backend/undercover.db`, or the file in `DATABASE_PATH`, and the backend seeds it on its first start from the queue, policies, customers and handlers in `data/`. It never reads `data/evals/` or `data/security/`.

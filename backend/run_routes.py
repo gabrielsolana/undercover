@@ -69,3 +69,13 @@ def finish_attempt(
 ) -> AttemptView:
     """Record the attempt outcome without repeating a decision or payment."""
     return harness.finish_attempt(db, run_id, attempt_id, result)
+
+
+@router.get("/{run_id}/attempts/active", operation_id="active_attempt")
+def active_attempt(run_id: str, db: Db) -> AttemptView | None:
+    """Find an unfinished attempt for the controller to reconcile."""
+    harness.get_run(db, run_id)
+    row = db.execute(
+        "SELECT * FROM attempts WHERE run_id = ? AND state = 'active'", (run_id,)
+    ).fetchone()
+    return AttemptView.model_validate(dict(row)) if row is not None else None

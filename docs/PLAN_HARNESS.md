@@ -57,10 +57,10 @@ Expose `uv run -m agent`, `uv run -m agent --limit 5`, and `uv run -m agent CLM-
 
 Success criteria:
 
-- [ ] A stub planner chooses a non-default order; each worker sees only its own claim context and uses a fresh thread, including on retry. The planner receives one-line outcomes, not documents or worker conversation history.
-- [ ] On a fresh 25-claim fixture, `--limit 5` works exactly five distinct claims, even with a retry, and leaves the other 20 waiting. An uncapped run covers the snapshot; explicit IDs touch only those claims; an empty queue does not call a model.
-- [ ] If a planner ends after one of five slots, the final check processes the other four. If one claim fails twice, the remaining claims still finish and the summary counts the handoff separately from business referrals and sign-offs.
-- [ ] Invalid limits, duplicate explicit IDs and mixed arguments are rejected before a run starts. `npm run check:python` passes with stub models only.
+- [x] A stub planner chooses a non-default order; each worker sees only its own claim context and uses a fresh thread, including on retry. The planner receives one-line outcomes, not documents or worker conversation history.
+- [x] On a fresh 25-claim fixture, `--limit 5` works exactly five distinct claims, even with a retry, and leaves the other 20 waiting. An uncapped run covers the snapshot; explicit IDs touch only those claims; an empty queue does not call a model.
+- [x] If a planner ends after one of five slots, the final check processes the other four. If one claim fails twice, the remaining claims still finish and the summary counts the handoff separately from business referrals and sign-offs.
+- [x] Invalid limits, duplicate explicit IDs and mixed arguments are rejected before a run starts. `npm run check:python` passes with stub models only.
 
 ## Phase 5: Show the run and evidence on the dashboard
 

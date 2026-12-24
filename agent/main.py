@@ -2,7 +2,6 @@
 
 import json
 import os
-from uuid import uuid4
 
 import httpx
 from dotenv import load_dotenv
@@ -16,12 +15,13 @@ from pydantic import SecretStr
 
 from agent import tools
 from backend.models import Claim
-from backend.run_models import AttemptView, RunView
+from backend.run_models import AttemptView
 
 load_dotenv(override=True)
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
 DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
+MODEL_FAILURES = (GraphRecursionError, OpenAIError, httpx.HTTPError, ValueError)
 
 
 def model() -> ChatOpenAI:
@@ -65,7 +65,7 @@ def record_steps(
         ).raise_for_status()
 
 
-def work(client: httpx.Client, attempt: AttemptView, llm: BaseChatModel) -> str:
+def work(client: httpx.Client, attempt: AttemptView, llm: BaseChatModel) -> None:
     """Run one fresh worker and stream its steps onto the owned claim."""
     instructions = client.get("/api/instructions").raise_for_status().json()
     response = client.get(f"/api/claims/{attempt.claim_id}").raise_for_status()
@@ -75,7 +75,6 @@ def work(client: httpx.Client, attempt: AttemptView, llm: BaseChatModel) -> str:
         tools=tools.make_tools(claim, attempt.attempt_id),
         system_prompt=instructions["claim"],
     )
-    reply = ""
     for update in agent.stream(
         {
             "messages": [
@@ -91,8 +90,6 @@ def work(client: httpx.Client, attempt: AttemptView, llm: BaseChatModel) -> str:
         for node in update.values():
             for message in node["messages"]:
                 record_steps(client, attempt, message)
-                reply = message.text
-    return reply
 
 
 def write(
@@ -126,32 +123,14 @@ def execute(
     claim_id: str,
     attempt_id: str,
     llm: BaseChatModel,
-) -> tuple[AttemptView, str]:
+) -> AttemptView:
     """Work one attempt and settle it whether the worker returns or fails."""
     base = f"/api/runs/{run_id}/attempts"
     started = write(client, base, {"claim_id": claim_id, "attempt_id": attempt_id})
     attempt = AttemptView.model_validate(started.json())
-    message, failure = "", ""
+    failure = ""
     try:
-        message = work(client, attempt, llm)
-    except (GraphRecursionError, OpenAIError, httpx.HTTPError, ValueError) as error:
+        work(client, attempt, llm)
+    except MODEL_FAILURES as error:
         failure = f"Worker stopped ({type(error).__name__})."
-    return settle(client, f"{base}/{attempt_id}/finish", failure), message
-
-
-def run(claim_id: str, thread_id: str, llm: BaseChatModel | None = None) -> str:
-    """Work one named claim through a scoped run."""
-    llm = llm or model()
-    with tools.backend() as client:
-        started = client.post("/api/runs", json={"claim_ids": [claim_id], "limit": 0})
-        run = RunView.model_validate(started.raise_for_status().json())
-        url = f"/api/runs/{run.run_id}"
-        client.put(f"{url}/plan", json={"claim_ids": [claim_id]}).raise_for_status()
-        result, message = execute(client, run.run_id, claim_id, thread_id, llm)
-        if (
-            result.state == "failed"
-            and client.get(f"{url}").json()["items"][0]["state"] == "to_do"
-        ):
-            result, message = execute(client, run.run_id, claim_id, str(uuid4()), llm)
-        client.post(f"{url}/finish").raise_for_status()
-        return message or result.outcome
+    return settle(client, f"{base}/{attempt_id}/finish", failure)

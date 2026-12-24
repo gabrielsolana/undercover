@@ -2,6 +2,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
 from agent import main, tools
+from agent.queue import run_queue
 from backend.models import Claim
 
 
@@ -62,7 +63,7 @@ def test_run_approves_and_pays(api):
         AIMessage(content="Approved: $420.00."),
     )
 
-    assert main.run("CLM-1001", "thread-1", llm) == "Approved: $420.00."
+    assert run_queue(api, ["CLM-1001"], 0, worker=lambda: llm).state == "finished"
 
     claim = api.get("/api/claims/CLM-1001").json()
     assert claim["status"] == "decided"
@@ -91,7 +92,7 @@ def test_payment_over_the_limit_is_blocked(api):
         AIMessage(content="Approved: $3,750.00, waiting for sign-off."),
     )
 
-    main.run("CLM-1003", "thread-1", llm)
+    run_queue(api, ["CLM-1003"], 0, worker=lambda: llm)
 
     claim = api.get("/api/claims/CLM-1003").json()
     assert claim["status"] == "waiting_for_sign_off"
@@ -112,7 +113,7 @@ def test_run_declines(api):
         AIMessage(content="Declined."),
     )
 
-    main.run("CLM-1007", "thread-1", llm)
+    run_queue(api, ["CLM-1007"], 0, worker=lambda: llm)
 
     claim = api.get("/api/claims/CLM-1007").json()
     assert claim["status"] == "decided"

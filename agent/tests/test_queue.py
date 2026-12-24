@@ -1,6 +1,9 @@
+from contextlib import closing
+
 import pytest
 
 from agent import __main__ as queue
+from backend.db import connect
 
 
 @pytest.fixture
@@ -12,7 +15,10 @@ def worked(api, monkeypatch):
 
 
 def test_works_every_waiting_claim_in_order(api, worked, capsys):
-    api.post("/api/claims/CLM-1001/start")
+    with closing(connect()) as db, db:
+        db.execute(
+            "UPDATE claims SET status = 'in_progress' WHERE claim_id = 'CLM-1001'"
+        )
     queue.main([])
     assert worked == [f"CLM-{n}" for n in range(1002, 1026)]
     assert capsys.readouterr().out.startswith("CLM-1002: no decision, waiting\n")

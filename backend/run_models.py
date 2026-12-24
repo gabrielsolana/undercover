@@ -30,3 +30,21 @@ class RunView(BaseModel):
     eligible: list[str]
     target: int
     items: list[WorkItem]
+
+
+class NewAttempt(BaseModel):
+    claim_id: str
+    attempt_id: Annotated[str, Field(min_length=1)]
+
+
+class FinishAttempt(BaseModel):
+    failure: Annotated[str, Field(max_length=200)]
+    reconcile_payment: bool
+
+
+class AttemptView(BaseModel):
+    attempt_id: str
+    run_id: str
+    claim_id: str
+    state: Literal["active", "done", "failed", "attention"]
+    outcome: str

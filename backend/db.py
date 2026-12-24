@@ -128,6 +128,13 @@ CREATE TABLE IF NOT EXISTS attempts (
 def init_harness(db: sqlite3.Connection) -> None:
     """Add harness storage without replacing pilot records."""
     db.executescript(HARNESS_SCHEMA)
+    with transaction(db):
+        claims = {row["name"] for row in db.execute("PRAGMA table_info(claims)")}
+        if "attention" not in claims:
+            db.execute("ALTER TABLE claims ADD COLUMN attention TEXT")
+        steps = {row["name"] for row in db.execute("PRAGMA table_info(steps)")}
+        if "attempt_id" not in steps:
+            db.execute("ALTER TABLE steps ADD COLUMN attempt_id TEXT")
 
 
 @contextmanager

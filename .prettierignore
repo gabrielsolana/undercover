@@ -1,0 +1,3 @@
+# Generated reports are not source, even when local Git ignores differ.
+dashboard/coverage/
+e2e/test-results/

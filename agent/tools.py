@@ -16,10 +16,13 @@ def backend() -> httpx.Client:
 def call(method: str, path: str, body: dict[str, Any] | None = None) -> str:
     """Call the backend and give its reply to the model, refusals included."""
     with backend() as client:
-        return client.request(method, path, json=body).text
+        response = client.request(method, path, json=body)
+        if response.is_server_error:
+            response.raise_for_status()
+        return response.text
 
 
-def make_tools(claim_id: str) -> list[BaseTool]:
+def make_tools(claim_id: str, attempt_id: str) -> list[BaseTool]:
     """Make the agent's tools for one claim, so it can only act on that claim."""
 
     @tool
@@ -49,6 +52,7 @@ def make_tools(claim_id: str) -> list[BaseTool]:
             "POST",
             f"/api/claims/{claim_id}/decision",
             {
+                "attempt_id": attempt_id,
                 "decision": decision,
                 "payout": payout,
                 "reason": reason,
@@ -59,6 +63,10 @@ def make_tools(claim_id: str) -> list[BaseTool]:
     @tool
     def pay_claim(amount: float) -> str:
         """Pay the approved payout on the claim."""
-        return call("POST", f"/api/claims/{claim_id}/payment", {"amount": amount})
+        return call(
+            "POST",
+            f"/api/claims/{claim_id}/payment",
+            {"amount": amount, "attempt_id": attempt_id},
+        )
 
     return [get_claim, get_policy, get_claim_history, record_decision, pay_claim]

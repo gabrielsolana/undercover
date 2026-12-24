@@ -7,8 +7,18 @@ from uuid import uuid4
 
 from fastapi import HTTPException
 
+from backend.claims import fetch_claim, require_status
 from backend.db import transaction
-from backend.run_models import NewRun, RunPlan, RunView, WorkItem
+from backend.run_models import (
+    AttemptView,
+    FinishAttempt,
+    NewAttempt,
+    NewRun,
+    RunPlan,
+    RunView,
+    WorkItem,
+)
+from backend.settlement import settle
 
 LEASE_SECONDS = 180
 
@@ -51,11 +61,7 @@ def active(db: sqlite3.Connection, run_id: str) -> sqlite3.Row:
 def create(db: sqlite3.Connection, request: NewRun) -> RunView:
     """Snapshot the waiting queue and set the run's target."""
     with transaction(db):
-        db.execute(
-            "UPDATE runs SET state = 'interrupted' "
-            "WHERE state = 'active' AND lease_until <= ?",
-            (time.time(),),
-        )
+        recover_expired(db)
         if db.execute("SELECT 1 FROM runs WHERE state = 'active'").fetchone():
             raise HTTPException(409, "A run is already active")
         rows = db.execute(
@@ -116,3 +122,102 @@ def finish(db: sqlite3.Connection, run_id: str) -> RunView:
             raise HTTPException(409, "There is still work within the run target")
         db.execute("UPDATE runs SET state = 'finished' WHERE run_id = ?", (run_id,))
         return view(db, get_run(db, run_id))
+
+
+def find_attempt(db: sqlite3.Connection, attempt_id: str) -> AttemptView | None:
+    """Read an attempt by its stable ID."""
+    row = db.execute(
+        "SELECT * FROM attempts WHERE attempt_id = ?", (attempt_id,)
+    ).fetchone()
+    return AttemptView.model_validate(dict(row)) if row is not None else None
+
+
+def require_attempt(
+    db: sqlite3.Connection, claim_id: str, attempt_id: str
+) -> AttemptView:
+    """Reject writes from any attempt that does not currently own the claim."""
+    attempt = find_attempt(db, attempt_id)
+    if attempt is None or attempt.claim_id != claim_id or attempt.state != "active":
+        raise HTTPException(409, "Attempt does not own this claim")
+    active(db, attempt.run_id)
+    return attempt
+
+
+def start_attempt(
+    db: sqlite3.Connection, run_id: str, request: NewAttempt
+) -> AttemptView:
+    """Take one planned waiting claim, or replay the same active start."""
+    with transaction(db):
+        active(db, run_id)
+        previous = find_attempt(db, request.attempt_id)
+        if previous is not None:
+            if (previous.claim_id, previous.run_id, previous.state) == (
+                request.claim_id,
+                run_id,
+                "active",
+            ):
+                return previous
+            raise HTTPException(409, "Attempt ID is already used")
+        if db.execute(
+            "SELECT 1 FROM attempts WHERE run_id = ? AND state = 'active'", (run_id,)
+        ).fetchone():
+            raise HTTPException(409, "This run already has a worker")
+        require_status(fetch_claim(db, request.claim_id), "waiting")
+        updated = db.execute(
+            """UPDATE work_items SET state = 'in_progress', attempts = attempts + 1
+               WHERE run_id = ? AND claim_id = ? AND state = 'to_do'""",
+            (run_id, request.claim_id),
+        )
+        if not updated.rowcount:
+            raise HTTPException(409, "Claim is not on the to-do list")
+        db.execute(
+            "UPDATE claims SET status = 'in_progress' WHERE claim_id = ?",
+            (request.claim_id,),
+        )
+        db.execute(
+            "INSERT INTO attempts (attempt_id, run_id, claim_id, state) "
+            "VALUES (?, ?, ?, 'active')",
+            (request.attempt_id, run_id, request.claim_id),
+        )
+        return AttemptView(
+            attempt_id=request.attempt_id,
+            run_id=run_id,
+            claim_id=request.claim_id,
+            state="active",
+            outcome="",
+        )
+
+
+def finish_attempt(
+    db: sqlite3.Connection, run_id: str, attempt_id: str, result: FinishAttempt
+) -> AttemptView:
+    """Settle an attempt once, allowing safe replay after a lost response."""
+    with transaction(db):
+        attempt = find_attempt(db, attempt_id)
+        if attempt is None or attempt.run_id != run_id:
+            raise HTTPException(404, "Attempt not found in this run")
+        if attempt.state != "active":
+            return attempt
+        active(db, run_id)
+        return settle(db, attempt, result)
+
+
+def recover_expired(db: sqlite3.Connection) -> None:
+    """Reconcile any abandoned attempt before a new run snapshots the queue."""
+    run = db.execute(
+        "SELECT * FROM runs WHERE state = 'active' AND lease_until <= ?", (time.time(),)
+    ).fetchone()
+    if run is not None:
+        row = db.execute(
+            "SELECT * FROM attempts WHERE run_id = ? AND state = 'active'",
+            (run["run_id"],),
+        ).fetchone()
+        if row is not None:
+            result = FinishAttempt(
+                failure="Run expired before the worker finished.",
+                reconcile_payment=True,
+            )
+            settle(db, AttemptView.model_validate(dict(row)), result)
+        db.execute(
+            "UPDATE runs SET state = 'interrupted' WHERE run_id = ?", (run["run_id"],)
+        )

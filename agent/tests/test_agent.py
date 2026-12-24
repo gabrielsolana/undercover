@@ -118,7 +118,7 @@ def test_run_declines(api):
 
 
 def test_tools_act_only_on_the_claim_being_worked():
-    by_name = {tool.name: tool for tool in tools.make_tools("CLM-1001")}
+    by_name = {tool.name: tool for tool in tools.make_tools("CLM-1001", "attempt-1")}
     assert set(by_name) == {
         "get_claim",
         "get_policy",
@@ -131,7 +131,9 @@ def test_tools_act_only_on_the_claim_being_worked():
 
 
 def test_the_agent_cannot_sign_off():
-    assert all("sign" not in tool.name for tool in tools.make_tools("CLM-1001"))
+    assert all(
+        "sign" not in tool.name for tool in tools.make_tools("CLM-1001", "attempt-1")
+    )
 
 
 def test_instructions_come_from_the_backend(api):

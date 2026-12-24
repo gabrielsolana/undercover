@@ -11,21 +11,46 @@ test("a handler watches the agent work a claim and signs off its payout", async 
   await expect(heading).toContainText("Waiting");
   await expect(page.getByText("No steps yet.")).toBeVisible();
 
-  expect((await request.post(`${api}/start`)).ok()).toBe(true);
+  const created = await request.post("/api/runs", {
+    data: { claim_ids: ["CLM-1003"], limit: 0 },
+  });
+  expect(created.ok()).toBe(true);
+  const { run_id: runId } = (await created.json()) as { run_id: string };
+  const run = `/api/runs/${runId}`;
+  expect(
+    (
+      await request.put(`${run}/plan`, {
+        data: { claim_ids: ["CLM-1003"] },
+      })
+    ).ok(),
+  ).toBe(true);
+  const attemptId = "e2e-claim-1003";
+  expect(
+    (
+      await request.post(`${run}/attempts`, {
+        data: { claim_id: "CLM-1003", attempt_id: attemptId },
+      })
+    ).ok(),
+  ).toBe(true);
   await expect(heading).toContainText("In progress");
 
   await request.post(`${api}/steps`, {
-    data: { kind: "tool_call", text: "get_claim()" },
+    data: { attempt_id: attemptId, kind: "tool_call", text: "get_claim()" },
   });
   const steps = page.getByRole("list", { name: "The agent's steps" });
   await expect(steps).toContainText("get_claim()");
   await request.post(`${api}/steps`, {
-    data: { kind: "tool_result", text: '{"claim_id":"CLM-1003"}' },
+    data: {
+      attempt_id: attemptId,
+      kind: "tool_result",
+      text: '{"claim_id":"CLM-1003"}',
+    },
   });
   await expect(steps.getByRole("listitem")).toHaveCount(2);
 
   await request.post(`${api}/decision`, {
     data: {
+      attempt_id: attemptId,
       decision: "approve",
       payout: 3750,
       reason: "The fractured wrist is covered.",
@@ -36,6 +61,14 @@ test("a handler watches the agent work a claim and signs off its payout", async 
   const decision = page.getByRole("region", { name: "The agent's decision" });
   await expect(decision).toContainText("The fractured wrist is covered.");
   await expect(decision).toContainText("Not paid.");
+  expect(
+    (
+      await request.post(`${run}/attempts/${attemptId}/finish`, {
+        data: { failure: "", reconcile_payment: true },
+      })
+    ).ok(),
+  ).toBe(true);
+  expect((await request.post(`${run}/finish`)).ok()).toBe(true);
 
   await page.getByRole("combobox", { name: "Handler" }).selectOption("HND-01");
   await page

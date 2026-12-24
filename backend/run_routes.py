@@ -3,8 +3,15 @@
 from fastapi import APIRouter
 
 from backend import harness
-from backend.db import Db
-from backend.run_models import NewRun, RunPlan, RunView
+from backend.db import Db, transaction
+from backend.run_models import (
+    AttemptView,
+    FinishAttempt,
+    NewAttempt,
+    NewRun,
+    RunPlan,
+    RunView,
+)
 
 router = APIRouter(prefix="/api/runs")
 
@@ -40,3 +47,25 @@ def publish_plan(run_id: str, plan: RunPlan, db: Db) -> RunView:
 def finish_run(run_id: str, db: Db) -> RunView:
     """Finish a run when its worklist is covered."""
     return harness.finish(db, run_id)
+
+
+@router.post("/{run_id}/heartbeat", operation_id="renew_run")
+def renew_run(run_id: str, db: Db) -> dict[str, str]:
+    """Renew the active run lease while the controller is working."""
+    with transaction(db):
+        harness.active(db, run_id)
+    return {"state": "active"}
+
+
+@router.post("/{run_id}/attempts", operation_id="start_attempt")
+def start_attempt(run_id: str, request: NewAttempt, db: Db) -> AttemptView:
+    """Start or replay an attempt on a planned waiting claim."""
+    return harness.start_attempt(db, run_id, request)
+
+
+@router.post("/{run_id}/attempts/{attempt_id}/finish", operation_id="finish_attempt")
+def finish_attempt(
+    run_id: str, attempt_id: str, result: FinishAttempt, db: Db
+) -> AttemptView:
+    """Record the attempt outcome without repeating a decision or payment."""
+    return harness.finish_attempt(db, run_id, attempt_id, result)

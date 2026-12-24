@@ -19,7 +19,7 @@ Add run creation, plan publication, latest-run read and completion operations. T
 Success criteria:
 
 - [x] An existing pilot DB with decisions and steps opens without losing them; a fresh DB starts with 25 waiting claims and no run; reseeding an isolated DB clears run history.
-- [ ] With a cap of two, publishing a valid plan in reverse queue order preserves that order in the latest-run response. Duplicate, out-of-scope and over-cap plans are rejected without changing it. Reordering cannot free an attempted slot, and completion is refused while there is work left within the target.
+- [x] With a cap of two, publishing a valid plan in reverse queue order preserves that order in the latest-run response. Duplicate, out-of-scope and over-cap plans are rejected without changing it. Reordering cannot free an attempted slot, and completion is refused while there is work left within the target.
 - [x] Two run starts cannot both win; the rejected start leaves the active run untouched. Finishing a run leaves its final list available to the dashboard.
 - [x] OpenAPI contract tests and `npm run check:python` pass.
 
@@ -31,10 +31,10 @@ Handle provider/API errors, timeouts, step failures, loop limits and a worker en
 
 Success criteria:
 
-- [ ] Simulate a timeout before decision: the claim visibly returns to waiting, then succeeds on a fresh attempt. A second simulated failure moves a different claim to `needs_handler`, leaves its decision empty and keeps it out of later waiting queues.
-- [ ] Simulate an error after the decision commits and a lost response after the payment commits. The decision and payment timestamps stay unchanged on replay; a committed small approval can finish payment without rerunning the worker. An unresolved payment remains visible and does not erase the decision.
-- [ ] Exactly $1,000 can be paid without sign-off. At $1,000.01 the approval remains unpaid until an eligible handler signs off. Duplicate payment, mismatched amount and stale-attempt writes cannot change the record.
-- [ ] With a controlled clock, an expired run is reconciled on the next start; an active lease is not taken over, and a late write from an expired attempt is refused. `npm run check:python` passes.
+- [x] Simulate a timeout before decision: the claim visibly returns to waiting, then succeeds on a fresh attempt. A second simulated failure moves a different claim to `needs_handler`, leaves its decision empty and keeps it out of later waiting queues.
+- [x] Simulate an error after the decision commits and a lost response after the payment commits. The decision and payment timestamps stay unchanged on replay; a committed small approval can finish payment without rerunning the worker. An unresolved payment remains visible and does not erase the decision.
+- [x] Exactly $1,000 can be paid without sign-off. At $1,000.01 the approval remains unpaid until an eligible handler signs off. Duplicate payment, mismatched amount and stale-attempt writes cannot change the record.
+- [x] With a controlled clock, an expired run is reconciled on the next start; an active lease is not taken over, and a late write from an expired attempt is refused. `npm run check:python` passes.
 
 ## Phase 3: Give each worker searchable guidance
 

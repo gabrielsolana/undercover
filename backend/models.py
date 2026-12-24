@@ -4,7 +4,9 @@ from typing import Annotated, Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
-Status = Literal["waiting", "in_progress", "waiting_for_sign_off", "decided"]
+Status = Literal[
+    "waiting", "in_progress", "waiting_for_sign_off", "decided", "needs_handler"
+]
 Decision = Literal["approve", "decline", "refer"]
 StepKind = Literal["tool_call", "tool_result", "message"]
 
@@ -57,6 +59,7 @@ class Claim(BaseModel):
     paid_at: str | None
     signed_off_by: str | None
     signed_off_at: str | None
+    attention: str | None
 
 
 class Trip(BaseModel):
@@ -108,7 +111,11 @@ class Instructions(BaseModel):
     instructions: str
 
 
-class NewStep(BaseModel):
+class ClaimWrite(BaseModel):
+    attempt_id: str
+
+
+class NewStep(ClaimWrite):
     kind: StepKind
     text: str
 
@@ -118,9 +125,10 @@ class Step(BaseModel):
     kind: StepKind
     text: str
     created_at: str
+    attempt_id: str | None
 
 
-class NewDecision(BaseModel):
+class NewDecision(ClaimWrite):
     decision: Decision
     payout: Annotated[float, Field(ge=0)]
     reason: Annotated[str, Field(min_length=1)]
@@ -128,13 +136,15 @@ class NewDecision(BaseModel):
 
     @model_validator(mode="after")
     def only_an_approval_pays(self) -> Self:
+        if self.decision == "approve" and round(self.payout, 2) <= 0:
+            raise ValueError("An approval must have a positive payout")
         """Check that a decline or a referral has a payout of 0."""
         if self.decision != "approve" and self.payout != 0:
             raise ValueError("Only an approval has a payout")
         return self
 
 
-class Payment(BaseModel):
+class Payment(ClaimWrite):
     amount: Annotated[float, Field(gt=0)]
 
 

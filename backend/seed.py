@@ -5,7 +5,7 @@ import sqlite3
 from contextlib import closing
 from pathlib import Path
 
-from backend.db import SCHEMA, connect, database_path, encode
+from backend.db import SCHEMA, connect, database_path, encode, init_harness
 
 DATA = Path(__file__).parent.parent / "data"
 
@@ -45,6 +45,7 @@ INSERTS = {
 def seed(db: sqlite3.Connection) -> dict[str, int]:
     """Recreate the tables and load the records, with every claim waiting."""
     db.executescript(SCHEMA)
+    init_harness(db)
     counts = {}
     for table, file_name in SOURCES.items():
         records = json.loads((DATA / file_name).read_text(encoding="utf-8"))

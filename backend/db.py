@@ -4,8 +4,11 @@ import json
 import os
 import sqlite3
 from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
-from typing import Any
+from typing import Annotated, Any
+
+from fastapi import Depends
 
 DEFAULT_PATH = Path(__file__).parent / "undercover.db"
 JSON_COLUMNS = {
@@ -19,6 +22,9 @@ JSON_COLUMNS = {
 }
 
 SCHEMA = """
+DROP TABLE IF EXISTS attempts;
+DROP TABLE IF EXISTS work_items;
+DROP TABLE IF EXISTS runs;
 DROP TABLE IF EXISTS steps;
 DROP TABLE IF EXISTS claims;
 DROP TABLE IF EXISTS policies;
@@ -91,6 +97,47 @@ CREATE TABLE steps (
 """
 
 
+HARNESS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS runs (
+    run_id TEXT PRIMARY KEY,
+    state TEXT NOT NULL,
+    eligible TEXT NOT NULL,
+    target INTEGER NOT NULL,
+    lease_until REAL NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS one_active_run ON runs(state) WHERE state = 'active';
+CREATE TABLE IF NOT EXISTS work_items (
+    run_id TEXT NOT NULL,
+    claim_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    state TEXT NOT NULL DEFAULT 'to_do',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    outcome TEXT NOT NULL DEFAULT '',
+    PRIMARY KEY (run_id, claim_id)
+);
+CREATE TABLE IF NOT EXISTS attempts (
+    attempt_id TEXT PRIMARY KEY,
+    run_id TEXT NOT NULL,
+    claim_id TEXT NOT NULL,
+    state TEXT NOT NULL,
+    outcome TEXT NOT NULL DEFAULT ''
+);
+"""
+
+
+def init_harness(db: sqlite3.Connection) -> None:
+    """Add harness storage without replacing pilot records."""
+    db.executescript(HARNESS_SCHEMA)
+
+
+@contextmanager
+def transaction(db: sqlite3.Connection) -> Iterator[None]:
+    """Serialize a read-modify-write and roll back if it fails."""
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        yield
+
+
 def database_path() -> Path:
     """Return the database file in DATABASE_PATH, or backend/undercover.db."""
     return Path(os.getenv("DATABASE_PATH") or DEFAULT_PATH)
@@ -110,6 +157,9 @@ def get_db() -> Iterator[sqlite3.Connection]:
         yield db
     finally:
         db.close()
+
+
+Db = Annotated[sqlite3.Connection, Depends(get_db)]
 
 
 def encode(record: dict[str, Any]) -> dict[str, Any]:

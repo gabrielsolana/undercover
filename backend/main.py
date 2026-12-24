@@ -6,11 +6,10 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated
 
-from fastapi import Depends, FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException
 
-from backend.db import connect, database_path, decode, get_db
+from backend.db import Db, connect, database_path, decode, init_harness
 from backend.models import (
     Claim,
     ClaimSummary,
@@ -25,6 +24,7 @@ from backend.models import (
     Status,
     Step,
 )
+from backend.run_routes import router
 from backend.seed import DATA, seed
 
 COMPANY = json.loads((DATA / "company.json").read_text(encoding="utf-8"))
@@ -51,15 +51,17 @@ def money(amount: float) -> str:
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     """Seed the database on the first start."""
-    if not database_path().exists():
-        with closing(connect()) as db:
+    fresh = not database_path().exists()
+    with closing(connect()) as db:
+        if fresh:
             seed(db)
+        else:
+            init_harness(db)
     yield
 
 
 app = FastAPI(title="UnderCover", lifespan=lifespan)
-
-Db = Annotated[sqlite3.Connection, Depends(get_db)]
+app.include_router(router)
 
 
 def fetch_claim(db: sqlite3.Connection, claim_id: str) -> Claim:

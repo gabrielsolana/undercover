@@ -17,6 +17,8 @@ from backend.claims import (
     require_status,
 )
 from backend.db import Db, connect, database_path, decode, init_harness, transaction
+from backend.guidance import decision_evidence
+from backend.guidance_routes import router as guidance_router
 from backend.harness import require_attempt
 from backend.models import (
     Claim,
@@ -32,10 +34,10 @@ from backend.models import (
     Step,
 )
 from backend.run_routes import router
-from backend.seed import DATA, seed
+from backend.seed import seed
 
 INSTRUCTIONS = Path(__file__).with_name("instructions.md")
-POLICY_WORDING = DATA / "policy_wording.md"
+QUEUE_INSTRUCTIONS = Path(__file__).with_name("queue_instructions.md")
 
 
 @asynccontextmanager
@@ -52,6 +54,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="UnderCover", lifespan=lifespan)
 app.include_router(router)
+app.include_router(guidance_router)
 
 
 @app.get("/api/health", operation_id="health")
@@ -104,10 +107,10 @@ def list_handlers(db: Db) -> list[Handler]:
 
 @app.get("/api/instructions", operation_id="get_instructions")
 def get_instructions() -> Instructions:
-    """Get the agent's instructions, which end with the policy wording."""
+    """Get the queue and claim prompts without appending policy documents."""
     return Instructions(
-        instructions=INSTRUCTIONS.read_text(encoding="utf-8")
-        + POLICY_WORDING.read_text(encoding="utf-8")
+        queue=QUEUE_INSTRUCTIONS.read_text(encoding="utf-8"),
+        claim=INSTRUCTIONS.read_text(encoding="utf-8"),
     )
 
 
@@ -128,7 +131,7 @@ def list_steps(claim_id: str, db: Db) -> list[Step]:
         "SELECT * FROM steps WHERE claim_id = ? ORDER BY step_id",
         (claim_id,),
     ).fetchall()
-    return [Step.model_validate(dict(row)) for row in rows]
+    return [Step.model_validate(decode(row)) for row in rows]
 
 
 @app.post("/api/claims/{claim_id}/decision", operation_id="record_decision")
@@ -137,11 +140,13 @@ def record_decision(claim_id: str, decision: NewDecision, db: Db) -> Claim:
     with transaction(db):
         require_status(fetch_claim(db, claim_id), "in_progress")
         require_attempt(db, claim_id, decision.attempt_id)
+        manual_version = decision_evidence(db, decision)
         payout = round(decision.payout, 2)
         over_limit = decision.decision == "approve" and payout > PAYOUT_APPROVAL_LIMIT
         db.execute(
             """UPDATE claims SET status = ?, decision = ?, payout = ?, reason = ?,
-               policy_section = ?, decided_at = ? WHERE claim_id = ?""",
+               policy_section = ?, decided_at = ?, calculation = ?, manual_version = ?
+               WHERE claim_id = ?""",
             (
                 "waiting_for_sign_off" if over_limit else "decided",
                 decision.decision,
@@ -149,6 +154,8 @@ def record_decision(claim_id: str, decision: NewDecision, db: Db) -> Claim:
                 decision.reason,
                 decision.policy_section,
                 now(),
+                decision.calculation.strip() or None,
+                manual_version,
                 claim_id,
             ),
         )

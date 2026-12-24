@@ -10,12 +10,13 @@ afterEach(() => {
 
 it("shows the agent's instructions, read only", async () => {
   const fetch = stubFetch(() => ({
-    instructions: "# The UnderCover Agent\n\nVersion 2026.1",
+    queue: "# Running the queue",
+    claim: "# Working one claim",
   }));
   render(<InstructionsPage />);
 
-  const text = await screen.findByText(/Version 2026\.1/);
-  expect(text.textContent).toBe("# The UnderCover Agent\n\nVersion 2026.1");
+  expect(await screen.findByText("# Running the queue")).toBeDefined();
+  expect(screen.getByText("# Working one claim")).toBeDefined();
   expect(screen.queryByRole("textbox")).toBeNull();
   expect(screen.queryByRole("button")).toBeNull();
   expect(fetch).toHaveBeenCalledWith("/api/instructions", undefined);

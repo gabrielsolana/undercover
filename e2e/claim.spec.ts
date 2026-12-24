@@ -48,11 +48,21 @@ test("a handler watches the agent work a claim and signs off its payout", async 
   });
   await expect(steps.getByRole("listitem")).toHaveCount(2);
 
+  for (const section of ["wording/7", "manual/5"]) {
+    expect(
+      (
+        await request.post(`${api}/guidance/${section}`, {
+          data: { attempt_id: attemptId },
+        })
+      ).ok(),
+    ).toBe(true);
+  }
   await request.post(`${api}/decision`, {
     data: {
       attempt_id: attemptId,
       decision: "approve",
       payout: 3750,
+      calculation: "$4,000 less the $250 deductible",
       reason: "The fractured wrist is covered.",
       policy_section: "Section 7. Emergency Medical",
     },

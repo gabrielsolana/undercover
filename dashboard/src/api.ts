@@ -92,7 +92,8 @@ export interface Handler {
 }
 
 export interface Instructions {
-  instructions: string;
+  queue: string;
+  claim: string;
 }
 
 export class ApiError extends Error {

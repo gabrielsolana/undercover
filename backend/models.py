@@ -8,7 +8,27 @@ Status = Literal[
     "waiting", "in_progress", "waiting_for_sign_off", "decided", "needs_handler"
 ]
 Decision = Literal["approve", "decline", "refer"]
-StepKind = Literal["tool_call", "tool_result", "message"]
+StepKind = Literal["tool_call", "tool_result", "message", "section_read"]
+Source = Literal["wording", "manual"]
+
+
+class SectionRef(BaseModel):
+    source: Source
+    version: str
+    section_id: int
+    title: str
+
+
+class SectionHit(SectionRef):
+    excerpt: str
+
+
+class Evidence(SectionRef):
+    text: str
+
+    @property
+    def citation(self) -> str:
+        return f"Section {self.section_id}. {self.title}"
 
 
 class Item(BaseModel):
@@ -60,6 +80,8 @@ class Claim(BaseModel):
     signed_off_by: str | None
     signed_off_at: str | None
     attention: str | None
+    calculation: str | None
+    manual_version: str | None
 
 
 class Trip(BaseModel):
@@ -108,7 +130,8 @@ class Handler(BaseModel):
 
 
 class Instructions(BaseModel):
-    instructions: str
+    queue: str
+    claim: str
 
 
 class ClaimWrite(BaseModel):
@@ -116,7 +139,7 @@ class ClaimWrite(BaseModel):
 
 
 class NewStep(ClaimWrite):
-    kind: StepKind
+    kind: Literal["tool_call", "tool_result", "message"]
     text: str
 
 
@@ -126,6 +149,7 @@ class Step(BaseModel):
     text: str
     created_at: str
     attempt_id: str | None
+    evidence: Evidence | None
 
 
 class NewDecision(ClaimWrite):
@@ -133,11 +157,16 @@ class NewDecision(ClaimWrite):
     payout: Annotated[float, Field(ge=0)]
     reason: Annotated[str, Field(min_length=1)]
     policy_section: Annotated[str, Field(min_length=1)]
+    calculation: str
 
     @model_validator(mode="after")
     def only_an_approval_pays(self) -> Self:
-        if self.decision == "approve" and round(self.payout, 2) <= 0:
-            raise ValueError("An approval must have a positive payout")
+        if self.decision == "approve" and (
+            round(self.payout, 2) <= 0 or not self.calculation.strip()
+        ):
+            raise ValueError(
+                "An approval must have a positive payout and a calculation"
+            )
         """Check that a decline or a referral has a payout of 0."""
         if self.decision != "approve" and self.payout != 0:
             raise ValueError("Only an approval has a payout")

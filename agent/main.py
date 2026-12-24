@@ -15,16 +15,17 @@ from openai import OpenAIError
 from pydantic import SecretStr
 
 from agent import tools
+from backend.models import Claim
 from backend.run_models import AttemptView, RunView
 
 load_dotenv(override=True)
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_MODEL = "openai/gpt-6-luna"
+DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 
 
 def model() -> ChatOpenAI:
-    """Return the model named in MODEL_NAME, or GPT-6 Luna by default."""
+    """Return the model named in MODEL_NAME, or DeepSeek Flash by default."""
     name = os.getenv("MODEL_NAME")
     return ChatOpenAI(
         model=name or DEFAULT_MODEL,
@@ -39,6 +40,8 @@ def model() -> ChatOpenAI:
 def steps(message: BaseMessage) -> list[tuple[str, str]]:
     """Describe one of the agent's messages as steps for the dashboard."""
     if isinstance(message, ToolMessage):
+        if message.name == "read_section" and message.text.startswith('{"source":'):
+            return []
         return [("tool_result", message.text)]
     if not isinstance(message, AIMessage):
         return []
@@ -65,10 +68,12 @@ def record_steps(
 def work(client: httpx.Client, attempt: AttemptView, llm: BaseChatModel) -> str:
     """Run one fresh worker and stream its steps onto the owned claim."""
     instructions = client.get("/api/instructions").raise_for_status().json()
+    response = client.get(f"/api/claims/{attempt.claim_id}").raise_for_status()
+    claim = Claim.model_validate(response.json())
     agent = create_agent(
         llm,
-        tools=tools.make_tools(attempt.claim_id, attempt.attempt_id),
-        system_prompt=instructions["instructions"],
+        tools=tools.make_tools(claim, attempt.attempt_id),
+        system_prompt=instructions["claim"],
     )
     reply = ""
     for update in agent.stream(

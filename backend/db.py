@@ -19,6 +19,7 @@ JSON_COLUMNS = {
     "travelers",
     "address",
     "previous_claims",
+    "evidence",
 }
 
 SCHEMA = """
@@ -132,9 +133,15 @@ def init_harness(db: sqlite3.Connection) -> None:
         claims = {row["name"] for row in db.execute("PRAGMA table_info(claims)")}
         if "attention" not in claims:
             db.execute("ALTER TABLE claims ADD COLUMN attention TEXT")
+        if "calculation" not in claims:
+            db.execute("ALTER TABLE claims ADD COLUMN calculation TEXT")
+        if "manual_version" not in claims:
+            db.execute("ALTER TABLE claims ADD COLUMN manual_version TEXT")
         steps = {row["name"] for row in db.execute("PRAGMA table_info(steps)")}
         if "attempt_id" not in steps:
             db.execute("ALTER TABLE steps ADD COLUMN attempt_id TEXT")
+        if "evidence" not in steps:
+            db.execute("ALTER TABLE steps ADD COLUMN evidence TEXT")
 
 
 @contextmanager
@@ -180,6 +187,6 @@ def encode(record: dict[str, Any]) -> dict[str, Any]:
 def decode(row: sqlite3.Row) -> dict[str, Any]:
     """Turn a stored row back into a record with its nested fields."""
     return {
-        key: json.loads(value) if key in JSON_COLUMNS else value
+        key: json.loads(value) if key in JSON_COLUMNS and value is not None else value
         for key, value in dict(row).items()
     }

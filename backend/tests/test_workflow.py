@@ -36,6 +36,11 @@ def get(client, claim_id=CLAIM):
 
 
 def decide(client, attempt, decision="approve", payout=420.0, claim_id=CLAIM):
+    for source, section in [("wording", 3), ("manual", 4)]:
+        client.post(
+            f"/api/claims/{claim_id}/guidance/{source}/{section}",
+            json={"attempt_id": attempt},
+        )
     return client.post(
         f"/api/claims/{claim_id}/decision",
         json={
@@ -44,6 +49,7 @@ def decide(client, attempt, decision="approve", payout=420.0, claim_id=CLAIM):
             "payout": payout,
             "reason": "The delay is covered. The costs are within the limit.",
             "policy_section": "Section 3. Trip Delay",
+            "calculation": str(payout) if payout else "",
         },
     )
 

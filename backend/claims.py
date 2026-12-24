@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from fastapi import HTTPException
 
 from backend.db import decode
-from backend.models import Claim, Status, Step, StepKind
+from backend.models import Claim, Evidence, Status, Step, StepKind
 from backend.seed import DATA
 
 COMPANY = json.loads((DATA / "company.json").read_text(encoding="utf-8"))
@@ -73,15 +73,26 @@ def pay(db: sqlite3.Connection, claim: Claim, amount: float) -> None:
 
 
 def insert_step(
-    db: sqlite3.Connection, ids: tuple[str, str], kind: StepKind, text: str
+    db: sqlite3.Connection,
+    ids: tuple[str, str],
+    kind: StepKind,
+    text: str,
+    evidence: Evidence | None = None,
 ) -> Step:
     """Append an attempt-tagged event to the claim timeline."""
     claim_id, attempt_id = ids
     created_at = now()
     cursor = db.execute(
-        """INSERT INTO steps (claim_id, kind, text, created_at, attempt_id)
-           VALUES (?, ?, ?, ?, ?)""",
-        (claim_id, kind, text, created_at, attempt_id),
+        """INSERT INTO steps (claim_id, kind, text, created_at, attempt_id, evidence)
+           VALUES (?, ?, ?, ?, ?, ?)""",
+        (
+            claim_id,
+            kind,
+            text,
+            created_at,
+            attempt_id,
+            evidence.model_dump_json() if evidence else None,
+        ),
     )
     return Step(
         step_id=cursor.lastrowid or 0,
@@ -89,4 +100,5 @@ def insert_step(
         text=text,
         created_at=created_at,
         attempt_id=attempt_id,
+        evidence=evidence,
     )

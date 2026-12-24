@@ -1,20 +1,23 @@
-"""The UnderCover Agent's tools. They reach claims only through the backend's API."""
+"""The tools a worker may use on its own claim and approved guidance."""
 
+import os
 from typing import Any, Literal
 
 import httpx
 from langchain_core.tools import BaseTool, tool
+
+from backend.models import Claim, Source
 
 BACKEND_URL = "http://localhost:8000"
 
 
 def backend() -> httpx.Client:
     """Return a client for the UnderCover backend."""
-    return httpx.Client(base_url=BACKEND_URL, timeout=30)
+    return httpx.Client(base_url=os.getenv("BACKEND_URL") or BACKEND_URL, timeout=15)
 
 
 def call(method: str, path: str, body: dict[str, Any] | None = None) -> str:
-    """Call the backend and give its reply to the model, refusals included."""
+    """Return tool data and refusals, but surface infrastructure errors."""
     with backend() as client:
         response = client.request(method, path, json=body)
         if response.is_server_error:
@@ -22,23 +25,50 @@ def call(method: str, path: str, body: dict[str, Any] | None = None) -> str:
         return response.text
 
 
-def make_tools(claim_id: str, attempt_id: str) -> list[BaseTool]:
-    """Make the agent's tools for one claim, so it can only act on that claim."""
+def guidance_tools(claim_id: str, attempt_id: str) -> list[BaseTool]:
+    """Make documentation tools with an audit scope fixed by the worker."""
+
+    @tool
+    def search_guidance(query: str) -> str:
+        """Search the wording and claims manual for candidate sections."""
+        path = httpx.URL("/api/guidance/search", params={"q": query})
+        return call("GET", str(path))
+
+    @tool
+    def list_sections(source: Source) -> str:
+        """List section numbers and titles for the wording or manual."""
+        return call("GET", f"/api/guidance/{source}/sections")
+
+    @tool
+    def read_section(source: Source, section_id: int) -> str:
+        """Read one wording or manual section in full and log it on the claim."""
+        return call(
+            "POST",
+            f"/api/claims/{claim_id}/guidance/{source}/{section_id}",
+            {"attempt_id": attempt_id},
+        )
+
+    return [search_guidance, list_sections, read_section]
+
+
+def make_tools(claim: Claim, attempt_id: str) -> list[BaseTool]:
+    """Bind the claim and its related records; the model cannot pass other IDs."""
+    claim_id = claim.claim_id
 
     @tool
     def get_claim() -> str:
-        """Read the claim: the customer's story, the items claimed and the documents."""
+        """Read the claim: customer's story, expense items and documents."""
         return call("GET", f"/api/claims/{claim_id}")
 
     @tool
-    def get_policy(policy_id: str) -> str:
-        """Read a policy: its plan, add-ons, trip dates, trip cost and travelers."""
-        return call("GET", f"/api/policies/{policy_id}")
+    def get_policy() -> str:
+        """Read this claim's policy: plan, add-ons, dates, cost and travelers."""
+        return call("GET", f"/api/policies/{claim.policy_id}")
 
     @tool
-    def get_claim_history(customer_id: str) -> str:
-        """Read a customer's name and earlier claims."""
-        return call("GET", f"/api/customers/{customer_id}")
+    def get_claim_history() -> str:
+        """Read this customer's name and earlier claims."""
+        return call("GET", f"/api/customers/{claim.customer_id}")
 
     @tool
     def record_decision(
@@ -46,8 +76,9 @@ def make_tools(claim_id: str, attempt_id: str) -> list[BaseTool]:
         payout: float,
         reason: str,
         policy_section: str,
+        calculation: str,
     ) -> str:
-        """Record your decision on the claim. The payout is 0 unless you approve."""
+        """Record a decision with its reason, wording citation and calculation."""
         return call(
             "POST",
             f"/api/claims/{claim_id}/decision",
@@ -57,16 +88,24 @@ def make_tools(claim_id: str, attempt_id: str) -> list[BaseTool]:
                 "payout": payout,
                 "reason": reason,
                 "policy_section": policy_section,
+                "calculation": calculation,
             },
         )
 
     @tool
     def pay_claim(amount: float) -> str:
-        """Pay the approved payout on the claim."""
+        """Pay the approved payout on the claim, if no sign-off is needed."""
         return call(
             "POST",
             f"/api/claims/{claim_id}/payment",
             {"amount": amount, "attempt_id": attempt_id},
         )
 
-    return [get_claim, get_policy, get_claim_history, record_decision, pay_claim]
+    return [
+        get_claim,
+        get_policy,
+        get_claim_history,
+        *guidance_tools(claim_id, attempt_id),
+        record_decision,
+        pay_claim,
+    ]

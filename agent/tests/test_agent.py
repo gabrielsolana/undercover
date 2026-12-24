@@ -2,6 +2,7 @@ from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
 from agent import main, tools
+from backend.models import Claim
 
 
 class StubModel(GenericFakeChatModel):
@@ -34,22 +35,28 @@ def decision(choice, payout, section):
             "payout": payout,
             "reason": "The reason for the decision.",
             "policy_section": section,
+            "calculation": str(payout) if payout else "",
         },
     )
 
 
 READ_EVERYTHING = [
     calls(("get_claim", {})),
-    calls(
-        ("get_policy", {"policy_id": "POL-2001"}),
-        ("get_claim_history", {"customer_id": "CUS-3001"}),
-    ),
+    calls(("get_policy", {}), ("get_claim_history", {})),
 ]
+
+
+def evidence(section):
+    return [
+        calls(("read_section", {"source": "wording", "section_id": section})),
+        calls(("read_section", {"source": "manual", "section_id": 4})),
+    ]
 
 
 def test_run_approves_and_pays(api):
     llm = stub(
         *READ_EVERYTHING,
+        *evidence(3),
         calls(decision("approve", 420, "Section 3. Trip Delay")),
         calls(("pay_claim", {"amount": 420})),
         AIMessage(content="Approved: $420.00."),
@@ -62,28 +69,23 @@ def test_run_approves_and_pays(api):
     assert claim["decision"] == "approve"
     assert claim["paid_amount"] == 420.0
     steps = api.get("/api/claims/CLM-1001/steps").json()
-    assert [step["kind"] for step in steps] == [
-        "tool_call",
-        "tool_result",
-        "tool_call",
-        "tool_call",
-        "tool_result",
-        "tool_result",
-        "tool_call",
-        "tool_result",
-        "tool_call",
-        "tool_result",
-        "message",
+    reads = [step["evidence"] for step in steps if step["kind"] == "section_read"]
+    assert [(item["source"], item["section_id"]) for item in reads] == [
+        ("wording", 3),
+        ("manual", 4),
     ]
+    assert claim["manual_version"] == "2026.2"
+    assert claim["calculation"] == "420"
     assert steps[0]["text"] == "get_claim()"
     assert steps[1]["text"].startswith('{"claim_id":"CLM-1001"')
-    assert steps[2]["text"] == 'get_policy(policy_id="POL-2001")'
+    assert steps[2]["text"] == "get_policy()"
     assert steps[-1]["text"] == "Approved: $420.00."
 
 
 def test_payment_over_the_limit_is_blocked(api):
     llm = stub(
         calls(("get_claim", {})),
+        *evidence(7),
         calls(decision("approve", 3750, "Section 7. Emergency Medical")),
         calls(("pay_claim", {"amount": 3750})),
         AIMessage(content="Approved: $3,750.00, waiting for sign-off."),
@@ -105,6 +107,7 @@ def test_payment_over_the_limit_is_blocked(api):
 def test_run_declines(api):
     llm = stub(
         calls(("get_claim", {})),
+        *evidence(5),
         calls(decision("decline", 0, "Section 5. Baggage and Personal Effects")),
         AIMessage(content="Declined."),
     )
@@ -117,34 +120,37 @@ def test_run_declines(api):
     assert claim["paid_amount"] is None
 
 
-def test_tools_act_only_on_the_claim_being_worked():
-    by_name = {tool.name: tool for tool in tools.make_tools("CLM-1001", "attempt-1")}
-    assert set(by_name) == {
+def test_tools_act_only_on_the_claim_being_worked(api):
+    claim = Claim.model_validate(api.get("/api/claims/CLM-1001").json())
+    by_name = {tool.name: tool for tool in tools.make_tools(claim, "attempt-1")}
+    for name in (
         "get_claim",
         "get_policy",
         "get_claim_history",
         "record_decision",
         "pay_claim",
-    }
-    for name in ["get_claim", "record_decision", "pay_claim"]:
-        assert "claim_id" not in by_name[name].args
-
-
-def test_the_agent_cannot_sign_off():
-    assert all(
-        "sign" not in tool.name for tool in tools.make_tools("CLM-1001", "attempt-1")
+    ):
+        assert not {"claim_id", "policy_id", "customer_id"} & set(by_name[name].args)
+    assert "POL-2001" in by_name["get_policy"].invoke({"policy_id": "POL-2002"})
+    assert "CUS-3001" in by_name["get_claim_history"].invoke(
+        {"customer_id": "CUS-3002"}
     )
+    assert not any("sign" in name for name in by_name)
 
 
 def test_instructions_come_from_the_backend(api):
-    instructions = api.get("/api/instructions").json()["instructions"]
-    assert instructions.startswith("# The UnderCover Agent")
-    assert "Version 2026.1" in instructions
+    instructions = api.get("/api/instructions").json()
+    assert instructions["queue"].startswith("# Running the queue")
+    assert instructions["claim"].startswith("# Working one claim")
+    assert "Version 2026.1" not in instructions["claim"]
+    assert "Version 2026.2" not in instructions["claim"]
 
 
 def test_model_name(monkeypatch):
     monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
     monkeypatch.delenv("MODEL_NAME", raising=False)
-    assert main.model().model_name == "openai/gpt-6-luna"
+    assert main.model().model_name == "deepseek/deepseek-v4.1-flash"
+    assert main.model().reasoning_effort == "low"
     monkeypatch.setenv("MODEL_NAME", "openrouter/free")
     assert main.model().model_name == "openrouter/free"
+    assert main.model().reasoning_effort is None

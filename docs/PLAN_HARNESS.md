@@ -44,10 +44,10 @@ Split the backend's instructions into queue and claim prompts; `/api/instruction
 
 Success criteria:
 
-- [ ] Searches for “wild animals,” “meals without receipts” and “repeat claims” find the relevant manual sections; “trip delay” finds the policy benefit. Reading a section shows its version and heading but not adjacent sections. Unknown IDs and arbitrary file paths cannot return files.
-- [ ] A scripted worker retrieves from both documents before submitting a decision. The stored timeline names the sections actually opened, and the decision records the policy citation, manual version and applicable calculation. Submitting before opening both sources, citing an unopened section or reading another claim's policy or customer is refused.
-- [ ] Both prompts are available from the backend and neither contains the full manual or wording. Only the two named guidance documents are accessible through lookup; no test or prompt authorship opens `data/evals/`.
-- [ ] A test checks the model default, low reasoning effort and override without making a provider call. `npm run check:python` passes.
+- [x] Searches for “wild animals,” “meals without receipts” and “repeat claims” find the relevant manual sections; “trip delay” finds the policy benefit. Reading a section shows its version and heading but not adjacent sections. Unknown IDs and arbitrary file paths cannot return files.
+- [x] A scripted worker retrieves from both documents before submitting a decision. The stored timeline names the sections actually opened, and the decision records the policy citation, manual version and applicable calculation. Submitting before opening both sources, citing an unopened section or reading another claim's policy or customer is refused.
+- [x] Both prompts are available from the backend and neither contains the full manual or wording. Only the two named guidance documents are accessible through lookup; no test or prompt authorship opens `data/evals/`.
+- [x] A test checks the model default, low reasoning effort and override without making a provider call. `npm run check:python` passes.
 
 ## Phase 4: Run the queue through the planner
 

@@ -1,6 +1,7 @@
 import { ClaimPage } from "./ClaimPage";
 import { InstructionsPage } from "./InstructionsPage";
 import { QueuePage } from "./QueuePage";
+import { ThemeSelector } from "./ThemeSelector";
 
 function page(path: string) {
   if (path === "/") return <QueuePage />;
@@ -31,17 +32,20 @@ export function App() {
           <span className="brand-name">UnderCover</span>
           <span className="tagline">Travel insurance claims</span>
         </a>
-        <nav className="nav" aria-label="Main">
-          {links.map((link) => (
-            <a
-              key={link.href}
-              href={link.href}
-              aria-current={link.href === path ? "page" : undefined}
-            >
-              {link.label}
-            </a>
-          ))}
-        </nav>
+        <div className="header-controls">
+          <nav className="nav" aria-label="Main">
+            {links.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                aria-current={link.href === path ? "page" : undefined}
+              >
+                {link.label}
+              </a>
+            ))}
+          </nav>
+          <ThemeSelector />
+        </div>
       </header>
       <main>{page(path)}</main>
     </>

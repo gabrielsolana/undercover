@@ -7,7 +7,7 @@ The Week 1 Day 3 claims pilot and the Week 1 Day 5 harness are built. The harnes
 - The CLI opens one run over a snapshot of the waiting queue. The queue planner publishes and orders the to-do list, then delegates each claim attempt to a fresh worker. The controller checks for missed work and fills any unused slots in queue order. A cap counts distinct claims, not retries. A run on one named claim skips the planner and uses the same worker and safeguards.
 - The FastAPI backend owns the run, work items, attempts and claim state in SQLite. After one failure before decision, the claim goes back to waiting; after two it needs a handler. If a decision was already saved, the controller reconciles only the payment and flags unresolved work. Payouts above $1,000 need eligible handler sign-off. Payments are records only.
 - Workers find and open sections of the policy wording and claims manual through the backend. Their tools are scoped to one claim and its related records. The claim timeline shows what each attempt read. A recorded decision cites an opened wording section and captures the manual version; approvals record the calculation.
-- The queue page shows the active or latest finished/interrupted worklist. The claim page shows steps, evidence, decisions, payment and sign-off. The instructions page shows both prompts read only.
+- The queue page shows the active or latest finished/interrupted worklist. The claim page shows steps, evidence, decisions, payment and sign-off. The instructions page shows both prompts read only. The dashboard's Theme selector offers System, Light and Dark, and remembers the choice in the browser.
 
 ## Run locally
 
@@ -21,7 +21,7 @@ After `uv sync` and `npm install`:
 
 ## Verification and limits
 
-- `npm run check` passed: 45 Python tests, 22 Vitest tests, and 5 Playwright tests. Coverage was 94.28% in Python and 100% of dashboard statements.
+- `npm run check` passed: 45 Python tests, 26 Vitest tests, and 7 Playwright tests. Coverage was 94.28% in Python and 100% of dashboard statements.
 - Stub tests cover the five-claim cap, a planner that stops early, retries, handoffs, sign-off and payment reconciliation. Playwright exercises the live worklist, a requeued claim, guidance reads, both prompts and sign-off, with layout checks at phone and desktop widths.
 - The live five-claim trial on the default model is pending approval for provider spend. The harness has not been scored against the held-out decisions.
 - Runs are sequential. If the CLI or backend stops mid-run, a later run start reconciles the old attempt after its lease expires (up to three minutes after its last renewal). The model conversation does not resume. Stop and investigate persistent backend failures instead of reseeding over them.

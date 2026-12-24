@@ -25,6 +25,8 @@ Use Sea Green, Marigold and Coral when three things sit side by side, such as a 
 - **Light mode**: page background `#F0F4F5`, white panels and cards
 - **Dark mode**: page background `#04232E`, black panels and cards
 
+The dashboard follows the system appearance by default. The Theme selector can override it with Light or Dark and remembers the choice in the browser.
+
 Panels are rounded with no outline. Sea Green and Marigold are too bright for small text, so darken them for headings and body text on light backgrounds and lighten them on dark ones.
 
 ## Avoid

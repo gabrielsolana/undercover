@@ -15,12 +15,9 @@ export function DecisionPanel({ claim, onSignedOff }: Readonly<Props>) {
   return (
     <section className="panel stack" aria-labelledby="decision-heading">
       <h2 id="decision-heading">The agent's decision</h2>
+      {claim.attention && <p className="notice">{claim.attention}</p>}
       {claim.decision === null ? (
-        <p className="muted">
-          {claim.status === "in_progress"
-            ? "The agent is working on this claim."
-            : "The agent hasn't worked this claim yet."}
-        </p>
+        <p className="muted">{pendingDecision(claim.status)}</p>
       ) : (
         <>
           <p className="decision-line">
@@ -31,6 +28,14 @@ export function DecisionPanel({ claim, onSignedOff }: Readonly<Props>) {
           </p>
           <p>{claim.reason}</p>
           <p className="muted">Policy wording: {claim.policy_section}</p>
+          {claim.manual_version && (
+            <p className="muted">
+              Claims manual: version {claim.manual_version}
+            </p>
+          )}
+          {claim.calculation && (
+            <p className="calculation">Calculation: {claim.calculation}</p>
+          )}
           <Payment claim={claim} handlers={handlers ?? []} />
           {claim.status === "waiting_for_sign_off" && handlers && (
             <SignOffForm
@@ -43,6 +48,13 @@ export function DecisionPanel({ claim, onSignedOff }: Readonly<Props>) {
       )}
     </section>
   );
+}
+
+function pendingDecision(status: Claim["status"]) {
+  if (status === "needs_handler")
+    return "No decision recorded. This claim needs a handler.";
+  if (status === "in_progress") return "The agent is working on this claim.";
+  return "The agent hasn't worked this claim yet.";
 }
 
 function Payment({

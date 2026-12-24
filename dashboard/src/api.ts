@@ -1,9 +1,37 @@
 export type Status =
-  "waiting" | "in_progress" | "waiting_for_sign_off" | "decided";
+  | "waiting"
+  | "in_progress"
+  | "waiting_for_sign_off"
+  | "decided"
+  | "needs_handler";
 
 export type Decision = "approve" | "decline" | "refer";
 
-export type StepKind = "tool_call" | "tool_result" | "message";
+export type StepKind = "tool_call" | "tool_result" | "message" | "section_read";
+export type WorkState = "to_do" | "in_progress" | "done" | "left_for_handler";
+
+export interface RunItem {
+  claim_id: string;
+  state: WorkState;
+  attempts: number;
+  outcome: string;
+}
+
+export interface QueueRun {
+  run_id: string;
+  state: "active" | "finished" | "interrupted";
+  eligible: string[];
+  target: number;
+  items: RunItem[];
+}
+
+export interface Evidence {
+  source: "wording" | "manual";
+  section_id: number;
+  title: string;
+  version: string;
+  text: string;
+}
 
 export interface ClaimSummary {
   claim_id: string;
@@ -44,6 +72,9 @@ export interface Claim extends ClaimSummary {
   paid_at: string | null;
   signed_off_by: string | null;
   signed_off_at: string | null;
+  attention: string | null;
+  calculation: string | null;
+  manual_version: string | null;
 }
 
 export interface Step {
@@ -51,6 +82,8 @@ export interface Step {
   kind: StepKind;
   text: string;
   created_at: string;
+  attempt_id: string | null;
+  evidence: Evidence | null;
 }
 
 export interface Policy {
@@ -116,6 +149,10 @@ export async function request(path: string, init?: RequestInit) {
     );
   }
   return body;
+}
+
+export async function getLatestRun() {
+  return (await request("/api/runs/latest")) as QueueRun | null;
 }
 
 export async function listClaims() {

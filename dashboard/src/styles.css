@@ -604,3 +604,66 @@ h3 {
   font-size: 0.85rem;
   line-height: 1.6;
 }
+
+/* Queue harness */
+
+.run-panel {
+  min-width: 0;
+}
+
+.run-meta,
+.run-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 14px;
+  overflow-wrap: anywhere;
+}
+
+.run-list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 26px;
+}
+
+.run-list li {
+  padding: 6px 8px;
+  border-radius: 8px;
+}
+
+.run-list li:nth-child(odd) {
+  background: var(--stripe);
+}
+
+.work-to_do {
+  background: var(--marigold);
+}
+
+.work-in_progress {
+  background: var(--cerulean);
+  color: #ffffff;
+}
+
+.work-done {
+  background: var(--sea-green);
+}
+
+.work-left_for_handler,
+.status-needs_handler {
+  background: var(--raspberry);
+  color: var(--midnight);
+}
+
+.calculation {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.step-meta {
+  flex-wrap: wrap;
+}
+
+.step-section_read .step-kind::before {
+  background: var(--cerulean);
+}

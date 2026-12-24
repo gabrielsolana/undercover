@@ -68,9 +68,9 @@ Add a Current run panel to the queue page, using the existing polling pattern, t
 
 Success criteria:
 
-- [ ] Vitest shows an empty run state, then updated counts and `To do → In progress → To do → Done` without a reload; `Left for handler` is visible and distinguishable from a normal referral or sign-off.
-- [ ] Playwright drives the API on its isolated DB to verify the live to-do list, section reads on the claim timeline, sign-off behavior and both read-only prompts. No model calls.
-- [ ] Browser review at desktop and phone widths shows the panel and timeline without horizontal scrolling. `npm run check:ts` and `npm run e2e` pass.
+- [x] Vitest shows an empty run state, then updated counts and `To do → In progress → To do → Done` without a reload; `Left for handler` is visible and distinguishable from a normal referral or sign-off.
+- [x] Playwright drives the API on its isolated DB to verify the live to-do list, section reads on the claim timeline, sign-off behavior and both read-only prompts. No model calls.
+- [x] Browser review at desktop and phone widths shows the panel and timeline without horizontal scrolling. `npm run check:ts` and `npm run e2e` pass.
 
 ## Phase 6: Verify the harness and update the product docs
 

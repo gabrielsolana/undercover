@@ -237,3 +237,32 @@ it("says when the backend is not responding", async () => {
     await screen.findByText("The backend is not responding."),
   ).toBeDefined();
 });
+
+it("shows the guidance read and the reason a claim needs a handler", async () => {
+  serve({
+    claim: makeClaim({
+      status: "needs_handler",
+      attention: "Worker stopped twice.",
+    }),
+    steps: [
+      {
+        ...step(1, "section_read", "Section 10. Meals without receipts"),
+        attempt_id: "attempt-1",
+        evidence: {
+          source: "manual",
+          section_id: 10,
+          version: "2026.2",
+          title: "Meals without receipts",
+          text: "Meals can be paid without receipts at a flat $35 per traveler.",
+        },
+      },
+    ],
+  });
+  render(<ClaimPage claimId="CLM-1001" />);
+  expect(await screen.findByText("Worker stopped twice.")).toBeDefined();
+  expect(screen.getByText(/No decision recorded/)).toBeDefined();
+  fireEvent.click(screen.getByText(/Claims manual: Section 10/));
+  expect(screen.getByText("Version 2026.2")).toBeDefined();
+  expect(screen.getByText(/flat \$35/)).toBeDefined();
+  expect(screen.getByText("Attempt 1")).toBeDefined();
+});

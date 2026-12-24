@@ -54,12 +54,22 @@ export function claim(changes: Partial<Claim> = {}): Claim {
     paid_at: null,
     signed_off_by: null,
     signed_off_at: null,
+    attention: null,
+    calculation: null,
+    manual_version: null,
     ...changes,
   };
 }
 
 export function step(stepId: number, kind: Step["kind"], text: string): Step {
-  return { step_id: stepId, kind, text, created_at: "2026-11-17T22:09:41Z" };
+  return {
+    step_id: stepId,
+    kind,
+    text,
+    created_at: "2026-11-17T22:09:41Z",
+    attempt_id: null,
+    evidence: null,
+  };
 }
 
 export const POLICY: Policy = {

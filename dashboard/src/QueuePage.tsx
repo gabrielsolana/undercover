@@ -1,6 +1,7 @@
 import { listClaims } from "./api";
 import { DecisionBadge, StatusBadge } from "./Badges";
 import { STATUSES, claimType, money } from "./format";
+import { RunPanel } from "./RunPanel";
 import { usePolling } from "./usePolling";
 
 export function QueuePage() {
@@ -15,6 +16,7 @@ export function QueuePage() {
           Every claim and where it stands. The page updates as the agent works.
         </p>
       </div>
+      <RunPanel />
       {failed && <p className="alert">The backend is not responding.</p>}
       {claims && (
         <>

@@ -13,10 +13,13 @@ function visit(path: string) {
   window.history.pushState({}, "", path);
   const replies: Record<string, unknown> = {
     "/api/claims": [],
+    "/api/runs/latest": null,
     "/api/instructions": { queue: "", claim: "" },
   };
-  stubFetch(
-    (url) => replies[url] ?? Response.json({ detail: "No" }, { status: 404 }),
+  stubFetch((url) =>
+    url in replies
+      ? replies[url]
+      : Response.json({ detail: "No" }, { status: 404 }),
   );
   render(<App />);
 }

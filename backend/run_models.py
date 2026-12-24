@@ -46,5 +46,5 @@ class AttemptView(BaseModel):
     attempt_id: str
     run_id: str
     claim_id: str
-    state: Literal["active", "done", "failed", "attention"]
+    state: Literal["active", "done", "failed", "attention", "interrupted"]
     outcome: str

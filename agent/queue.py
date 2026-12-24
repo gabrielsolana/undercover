@@ -5,25 +5,33 @@ from collections import Counter
 from collections.abc import Callable
 from http import HTTPStatus
 from threading import Lock
-from uuid import uuid4
 
 import httpx
 from langchain.agents import create_agent
+from langchain.agents.middleware import AgentMiddleware
 from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import BaseTool, tool
 
-from agent.main import MODEL_FAILURES, execute, model, settle
-from backend.run_models import RunView
+from agent.main import MODEL_FAILURES, execute, settle, write
+from agent.model_calls import ProviderInterrupted
+from backend.run_models import NewRun, RunView
 
 ModelFactory = Callable[[], BaseChatModel]
 
 
 class QueueRun:
-    def __init__(self, client: httpx.Client, run_id: str, worker: ModelFactory):
+    def __init__(
+        self,
+        client: httpx.Client,
+        run_id: str,
+        worker: ModelFactory,
+        middleware: tuple[AgentMiddleware, ...] = (),
+    ):
         self.client = client
         self.run_id = run_id
         self.path = f"/api/runs/{run_id}"
         self.worker = worker
+        self.middleware = middleware
         self.worker_slot = Lock()
 
     def current(self) -> RunView:
@@ -46,7 +54,11 @@ class QueueRun:
             if not self.is_to_do(claim_id):
                 return "Select a planned item still marked to do."
             result = execute(
-                self.client, self.run_id, claim_id, str(uuid4()), self.worker()
+                self.client,
+                self.run_id,
+                claim_id,
+                self.worker(),
+                self.middleware,
             )
             return (
                 f"{result.claim_id}: {result.outcome}"
@@ -97,7 +109,12 @@ class QueueRun:
         instructions = (
             self.client.get("/api/instructions").raise_for_status().json()["queue"]
         )
-        graph = create_agent(llm, tools=self.make_tools(), system_prompt=instructions)
+        graph = create_agent(
+            llm,
+            tools=self.make_tools(),
+            system_prompt=instructions,
+            middleware=self.middleware,
+        )
         for _ in graph.stream(
             {
                 "messages": [
@@ -141,22 +158,36 @@ class QueueRun:
 
 def run_queue(
     client: httpx.Client,
-    claim_ids: list[str],
-    limit: int,
+    scope: NewRun,
     *,
-    planner: ModelFactory = model,
-    worker: ModelFactory = model,
+    worker: ModelFactory,
+    planner: ModelFactory | None = None,
+    middleware: tuple[AgentMiddleware, ...] = (),
 ) -> RunView:
-    """Open one run and complete its target even when the planner stops early."""
-    response = client.post("/api/runs", json={"claim_ids": claim_ids, "limit": limit})
+    """Complete the run target unless the provider cannot continue."""
+    response = client.post("/api/runs", json=scope.model_dump())
     run = RunView.model_validate(response.raise_for_status().json())
-    controller = QueueRun(client, run.run_id, worker)
-    if run.target and len(claim_ids) != 1:
+    controller = QueueRun(client, run.run_id, worker, middleware)
+    try:
+        if run.target and len(scope.claim_ids) != 1:
+            try:
+                controller.plan((planner or worker)(), run.target)
+            except MODEL_FAILURES as error:
+                print(
+                    f"Planner stopped ({type(error).__name__}); "
+                    "checking remaining work."
+                )
+        return controller.complete()
+    except ProviderInterrupted as error:
+        path = f"{controller.path}/interrupt"
+        body = {"failure": str(error), "reconcile_payment": True}
         try:
-            controller.plan(planner(), run.target)
-        except MODEL_FAILURES as error:
-            print(f"Planner stopped ({type(error).__name__}); checking remaining work.")
-    return controller.complete()
+            write(client, path, body)
+        except httpx.HTTPStatusError as backend_error:
+            if not backend_error.response.is_server_error:
+                raise
+            write(client, path, {**body, "reconcile_payment": False})
+        raise
 
 
 def summarize(client: httpx.Client, run: RunView) -> str:

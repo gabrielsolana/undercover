@@ -15,14 +15,14 @@ After `uv sync` and `npm install`:
 
 - `npm run dev` starts the API on port 8000 and dashboard on http://localhost:5173.
 - `uv run -m agent --limit 5` works up to five waiting claims. Use `uv run -m agent` for the whole waiting snapshot, or `uv run -m agent CLM-1001` for one waiting claim. Multiple explicit IDs can be given without a cap.
-- The CLI needs `OPENROUTER_API_KEY` in `.env`; the default model is `deepseek/deepseek-v4.1-flash`. Set `MODEL_NAME` to override it. Calls may incur provider charges.
+- The CLI defaults to OpenRouter Free with `OPENROUTER_API_KEY` and a 25-call budget (including retries). Choose `--provider ollama --model <installed-tag>` to run locally without an OpenRouter key, or explicitly select `--provider openrouter` to allow charges. If the provider interrupts a run, the backend releases an undecided claim to waiting without counting a claim failure. See [model setup](MODELS.md).
 - SQLite defaults to `backend/undercover.db`; set `DATABASE_PATH` on the backend for an isolated database. `uv run -m backend.seed` **replaces that database's queue and clears its recorded work**, including run history. Existing pilot databases are migrated on startup without reseeding.
 - `npm run check` runs the checks. Playwright uses its own backend and reseeded test database.
 
 ## Verification and limits
 
-- `npm run check` passed: 45 Python tests, 26 Vitest tests, and 7 Playwright tests. Coverage was 94.28% in Python and 100% of dashboard statements.
-- Stub tests cover the five-claim cap, a planner that stops early, retries, handoffs, sign-off and payment reconciliation. Playwright exercises the live worklist, a requeued claim, guidance reads, both prompts and sign-off, with layout checks at phone and desktop widths.
-- The live five-claim trial on the default model is pending approval for provider spend. The harness has not been scored against the held-out decisions.
+- `npm run check` passed: 80 Python tests, 26 Vitest tests, and 7 Playwright tests. Coverage was 94.86% in Python and 100% of dashboard statements. The development database checksum was unchanged.
+- Stub tests cover provider selection and tool calls, a shared call budget, quota interruption, the five-claim cap, planner fallback, retries, handoffs, sign-off and payment reconciliation. Playwright exercises the live worklist, a requeued claim, guidance reads, both prompts and sign-off, with layout checks at phone and desktop widths.
+- An earlier paid run used a five-claim cap on the development database. Live free and Ollama smoke tests on isolated databases remain pending. The harness has not been scored against the held-out decisions.
 - Runs are sequential. If the CLI or backend stops mid-run, a later run start reconciles the old attempt after its lease expires (up to three minutes after its last renewal). The model conversation does not resume. Stop and investigate persistent backend failures instead of reseeding over them.
 - No sign-in, real payments or customer messages. Do not expose the local pilot API publicly; any client that can reach it can submit sign-off as an eligible handler.

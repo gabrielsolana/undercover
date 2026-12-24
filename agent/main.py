@@ -1,40 +1,21 @@
 """The UnderCover Agent."""
 
 import json
-import os
+from uuid import uuid4
 
 import httpx
-from dotenv import load_dotenv
 from langchain.agents import create_agent
+from langchain.agents.middleware import AgentMiddleware
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
-from langchain_openai import ChatOpenAI
 from langgraph.errors import GraphRecursionError
 from openai import OpenAIError
-from pydantic import SecretStr
 
 from agent import tools
 from backend.models import Claim
 from backend.run_models import AttemptView
 
-load_dotenv(override=True)
-
-OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
-DEFAULT_MODEL = "deepseek/deepseek-v4.1-flash"
 MODEL_FAILURES = (GraphRecursionError, OpenAIError, httpx.HTTPError, ValueError)
-
-
-def model() -> ChatOpenAI:
-    """Return the model named in MODEL_NAME, or DeepSeek Flash by default."""
-    name = os.getenv("MODEL_NAME")
-    return ChatOpenAI(
-        model=name or DEFAULT_MODEL,
-        base_url=OPENROUTER_BASE_URL,
-        api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
-        reasoning_effort=None if name else "low",
-        timeout=45,
-        max_retries=0,
-    )
 
 
 def steps(message: BaseMessage) -> list[tuple[str, str]]:
@@ -65,7 +46,12 @@ def record_steps(
         ).raise_for_status()
 
 
-def work(client: httpx.Client, attempt: AttemptView, llm: BaseChatModel) -> None:
+def work(
+    client: httpx.Client,
+    attempt: AttemptView,
+    llm: BaseChatModel,
+    middleware: tuple[AgentMiddleware, ...],
+) -> None:
     """Run one fresh worker and stream its steps onto the owned claim."""
     instructions = client.get("/api/instructions").raise_for_status().json()
     response = client.get(f"/api/claims/{attempt.claim_id}").raise_for_status()
@@ -74,6 +60,7 @@ def work(client: httpx.Client, attempt: AttemptView, llm: BaseChatModel) -> None
         llm,
         tools=tools.make_tools(claim, attempt.attempt_id),
         system_prompt=instructions["claim"],
+        middleware=middleware,
     )
     for update in agent.stream(
         {
@@ -121,16 +108,17 @@ def execute(
     client: httpx.Client,
     run_id: str,
     claim_id: str,
-    attempt_id: str,
     llm: BaseChatModel,
+    middleware: tuple[AgentMiddleware, ...],
 ) -> AttemptView:
     """Work one attempt and settle it whether the worker returns or fails."""
+    attempt_id = str(uuid4())
     base = f"/api/runs/{run_id}/attempts"
     started = write(client, base, {"claim_id": claim_id, "attempt_id": attempt_id})
     attempt = AttemptView.model_validate(started.json())
     failure = ""
     try:
-        work(client, attempt, llm)
+        work(client, attempt, llm, middleware)
     except MODEL_FAILURES as error:
         failure = f"Worker stopped ({type(error).__name__})."
     return settle(client, f"{base}/{attempt_id}/finish", failure)

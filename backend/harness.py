@@ -124,6 +124,29 @@ def finish(db: sqlite3.Connection, run_id: str) -> RunView:
         return view(db, get_run(db, run_id))
 
 
+def active_attempt(db: sqlite3.Connection, run_id: str) -> AttemptView | None:
+    """Read the active attempt, if any, for a run."""
+    row = db.execute(
+        "SELECT * FROM attempts WHERE run_id = ? AND state = 'active'", (run_id,)
+    ).fetchone()
+    return AttemptView.model_validate(dict(row)) if row is not None else None
+
+
+def interrupt(db: sqlite3.Connection, run_id: str, result: FinishAttempt) -> RunView:
+    """Stop a run and release its active claim without a worker failure."""
+    with transaction(db):
+        row = get_run(db, run_id)
+        if row["state"] == "interrupted":
+            return view(db, row)
+        if row["state"] != "active":
+            raise HTTPException(409, "Run is no longer active")
+        attempt = active_attempt(db, run_id)
+        if attempt is not None:
+            settle(db, attempt, result, interrupted=True)
+        db.execute("UPDATE runs SET state = 'interrupted' WHERE run_id = ?", (run_id,))
+        return view(db, get_run(db, run_id))
+
+
 def find_attempt(db: sqlite3.Connection, attempt_id: str) -> AttemptView | None:
     """Read an attempt by its stable ID."""
     row = db.execute(
@@ -208,16 +231,13 @@ def recover_expired(db: sqlite3.Connection) -> None:
         "SELECT * FROM runs WHERE state = 'active' AND lease_until <= ?", (time.time(),)
     ).fetchone()
     if run is not None:
-        row = db.execute(
-            "SELECT * FROM attempts WHERE run_id = ? AND state = 'active'",
-            (run["run_id"],),
-        ).fetchone()
-        if row is not None:
+        attempt = active_attempt(db, run["run_id"])
+        if attempt is not None:
             result = FinishAttempt(
                 failure="Run expired before the worker finished.",
                 reconcile_payment=True,
             )
-            settle(db, AttemptView.model_validate(dict(row)), result)
+            settle(db, attempt, result)
         db.execute(
             "UPDATE runs SET state = 'interrupted' WHERE run_id = ?", (run["run_id"],)
         )

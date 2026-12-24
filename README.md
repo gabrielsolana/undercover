@@ -159,7 +159,7 @@ After `uv sync` and `npm install`:
 
 - `npm run dev` starts the backend on port 8000 and the dashboard at http://localhost:5173.
 - `uv run -m agent --limit 5` works up to five waiting claims. `uv run -m agent` works the whole waiting queue; `uv run -m agent CLM-1001` works one named waiting claim. Follow the worklist on the queue page.
-- Agent runs need `OPENROUTER_API_KEY` in `.env` and can incur model charges. The default is `deepseek/deepseek-v4.1-flash`; set `MODEL_NAME` to override it.
+- The agent defaults to **OpenRouter Free**. Set `OPENROUTER_API_KEY` in `.env` (see [`.env.example`](.env.example)). Use `--provider ollama --model qwen3:8b` for an installed local model, or explicitly select `--provider openrouter` to allow paid inference. Free mode never falls back to paid models.
 - `uv run -m backend.seed` resets the queue to 25 waiting claims and clears recorded work. `npm run check` runs the checks without a model provider.
 
-See [the current status](docs/STATUS.md) and [the harness plan](docs/PLAN_HARNESS.md).
+See [model setup and quota handling](docs/MODELS.md), [the current status](docs/STATUS.md), and [the harness plan](docs/PLAN_HARNESS.md).

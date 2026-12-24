@@ -1,9 +1,10 @@
 from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
 from langchain_core.messages import AIMessage
 
-from agent import main, tools
+from agent import tools
 from agent.queue import run_queue
 from backend.models import Claim
+from backend.run_models import NewRun
 
 
 class StubModel(GenericFakeChatModel):
@@ -63,7 +64,8 @@ def test_run_approves_and_pays(api):
         AIMessage(content="Approved: $420.00."),
     )
 
-    assert run_queue(api, ["CLM-1001"], 0, worker=lambda: llm).state == "finished"
+    scope = NewRun(claim_ids=["CLM-1001"], limit=0)
+    assert run_queue(api, scope, worker=lambda: llm).state == "finished"
 
     claim = api.get("/api/claims/CLM-1001").json()
     assert claim["status"] == "decided"
@@ -92,7 +94,7 @@ def test_payment_over_the_limit_is_blocked(api):
         AIMessage(content="Approved: $3,750.00, waiting for sign-off."),
     )
 
-    run_queue(api, ["CLM-1003"], 0, worker=lambda: llm)
+    run_queue(api, NewRun(claim_ids=["CLM-1003"], limit=0), worker=lambda: llm)
 
     claim = api.get("/api/claims/CLM-1003").json()
     assert claim["status"] == "waiting_for_sign_off"
@@ -113,7 +115,7 @@ def test_run_declines(api):
         AIMessage(content="Declined."),
     )
 
-    run_queue(api, ["CLM-1007"], 0, worker=lambda: llm)
+    run_queue(api, NewRun(claim_ids=["CLM-1007"], limit=0), worker=lambda: llm)
 
     claim = api.get("/api/claims/CLM-1007").json()
     assert claim["status"] == "decided"
@@ -145,13 +147,3 @@ def test_instructions_come_from_the_backend(api):
     assert instructions["claim"].startswith("# Working one claim")
     assert "Version 2026.1" not in instructions["claim"]
     assert "Version 2026.2" not in instructions["claim"]
-
-
-def test_model_name(monkeypatch):
-    monkeypatch.setenv("OPENROUTER_API_KEY", "test-key")
-    monkeypatch.delenv("MODEL_NAME", raising=False)
-    assert main.model().model_name == "deepseek/deepseek-v4.1-flash"
-    assert main.model().reasoning_effort == "low"
-    monkeypatch.setenv("MODEL_NAME", "openrouter/free")
-    assert main.model().model_name == "openrouter/free"
-    assert main.model().reasoning_effort is None

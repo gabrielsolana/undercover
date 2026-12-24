@@ -49,6 +49,12 @@ def finish_run(run_id: str, db: Db) -> RunView:
     return harness.finish(db, run_id)
 
 
+@router.post("/{run_id}/interrupt", operation_id="interrupt_run")
+def interrupt_run(run_id: str, result: FinishAttempt, db: Db) -> RunView:
+    """Stop the run when the model provider cannot continue."""
+    return harness.interrupt(db, run_id, result)
+
+
 @router.post("/{run_id}/heartbeat", operation_id="renew_run")
 def renew_run(run_id: str, db: Db) -> dict[str, str]:
     """Renew the active run lease while the controller is working."""
@@ -75,7 +81,4 @@ def finish_attempt(
 def active_attempt(run_id: str, db: Db) -> AttemptView | None:
     """Find an unfinished attempt for the controller to reconcile."""
     harness.get_run(db, run_id)
-    row = db.execute(
-        "SELECT * FROM attempts WHERE run_id = ? AND state = 'active'", (run_id,)
-    ).fetchone()
-    return AttemptView.model_validate(dict(row)) if row is not None else None
+    return harness.active_attempt(db, run_id)

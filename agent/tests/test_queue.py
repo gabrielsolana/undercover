@@ -9,13 +9,14 @@ from agent import main
 from agent.queue import QueueRun, run_queue, summarize
 from agent.tests.test_agent import calls, stub
 from backend.db import connect
+from backend.run_models import NewRun
 
 
 @pytest.fixture
 def worked(monkeypatch):
     attempts = []
 
-    def work(client, attempt, llm):
+    def work(client, attempt, llm, middleware):
         attempts.append((attempt.claim_id, attempt.attempt_id, llm))
         count = sum(claim_id == attempt.claim_id for claim_id, _, _ in attempts)
         if attempt.claim_id == "CLM-1005" or (
@@ -47,7 +48,9 @@ def test_planner_orders_work_and_fallback_checks_cap(api, worked):
         calls(("work_claim", {"claim_id": "CLM-1005"})),
         AIMessage(content="I'm done."),
     )
-    run = run_queue(api, [], 5, planner=lambda: planner, worker=stub)
+    run = run_queue(
+        api, NewRun(claim_ids=[], limit=5), planner=lambda: planner, worker=stub
+    )
     assert [item.claim_id for item in run.items] == [
         "CLM-1005",
         "CLM-1004",
@@ -87,8 +90,7 @@ def test_planner_orders_work_and_fallback_checks_cap(api, worked):
 def test_uncapped_runs_cover_the_initial_snapshot(api, worked):
     run = run_queue(
         api,
-        [],
-        0,
+        NewRun(claim_ids=[], limit=0),
         planner=lambda: stub(AIMessage(content="Done too early")),
         worker=stub,
     )
@@ -104,14 +106,18 @@ def no_model():
 def test_empty_queue_never_creates_a_model(api):
     with closing(connect()) as db, db:
         db.execute("UPDATE claims SET status = 'decided'")
-    run = run_queue(api, [], 0, planner=no_model, worker=no_model)
+    run = run_queue(
+        api, NewRun(claim_ids=[], limit=0), planner=no_model, worker=no_model
+    )
     assert run.target == 0
     assert run.items == []
     assert run.state == "finished"
 
 
 def test_explicit_claim_skips_planner(api, worked):
-    run = run_queue(api, ["CLM-1003"], 0, planner=no_model, worker=stub)
+    run = run_queue(
+        api, NewRun(claim_ids=["CLM-1003"], limit=0), planner=no_model, worker=stub
+    )
     assert run.items[0].claim_id == "CLM-1003"
     assert len(worked) == 1
     assert api.get("/api/claims/CLM-1001").json()["status"] == "waiting"

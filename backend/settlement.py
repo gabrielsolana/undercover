@@ -63,7 +63,11 @@ def settle_decision(
 
 
 def settle(
-    db: sqlite3.Connection, attempt: AttemptView, result: FinishAttempt
+    db: sqlite3.Connection,
+    attempt: AttemptView,
+    result: FinishAttempt,
+    *,
+    interrupted: bool = False,
 ) -> AttemptView:
     """Close an attempt and its work item inside the caller's transaction."""
     claim = fetch_claim(db, attempt.claim_id)
@@ -75,6 +79,12 @@ def settle(
     if claim.decision:
         work, note = settle_decision(db, claim, result.reconcile_payment)
         state = "done" if work == "done" else "attention"
+    elif interrupted:
+        db.execute(
+            "UPDATE claims SET status = 'waiting' WHERE claim_id = ?",
+            (attempt.claim_id,),
+        )
+        work, state, note = "to_do", "interrupted", failure
     else:
         work = settle_failure(db, claim.claim_id, failure)
         state, note = "failed", failure

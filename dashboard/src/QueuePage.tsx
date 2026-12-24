@@ -1,3 +1,4 @@
+import { AgentLaunchPanel } from "./AgentLaunchPanel";
 import { listClaims } from "./api";
 import { DecisionBadge, StatusBadge } from "./Badges";
 import { STATUSES, claimType, money } from "./format";
@@ -10,6 +11,11 @@ export function QueuePage() {
 
   return (
     <>
+      <AgentLaunchPanel
+        hasWaiting={
+          claims?.some((claim) => claim.status === "waiting") ?? false
+        }
+      />
       <div className="page-title">
         <h1>Claims queue</h1>
         <p className="muted">

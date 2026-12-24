@@ -125,7 +125,7 @@ def test_run_declines(api):
 
 def test_tools_act_only_on_the_claim_being_worked(api):
     claim = Claim.model_validate(api.get("/api/claims/CLM-1001").json())
-    by_name = {tool.name: tool for tool in tools.make_tools(claim, "attempt-1")}
+    by_name = {tool.name: tool for tool in tools.make_tools(api, claim, "attempt-1")}
     for name in (
         "get_claim",
         "get_policy",

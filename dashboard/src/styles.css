@@ -215,6 +215,35 @@ main {
 
 /* The queue */
 
+.launch-panel {
+  min-width: 0;
+}
+
+.launch-controls,
+.launch-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  align-items: center;
+}
+
+.launch-provider {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-weight: 500;
+}
+
+.launch-buttons .secondary {
+  background: var(--page);
+  color: var(--ink);
+}
+
+.launch-panel .notice p {
+  margin: 0 0 8px;
+}
+
 .counts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));

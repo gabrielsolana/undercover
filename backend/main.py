@@ -20,6 +20,7 @@ from backend.db import Db, connect, database_path, decode, init_harness, transac
 from backend.guidance import decision_evidence
 from backend.guidance_routes import router as guidance_router
 from backend.harness import require_attempt
+from backend.launch_routes import router as launch_router
 from backend.models import (
     Claim,
     ClaimSummary,
@@ -55,6 +56,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(title="UnderCover", lifespan=lifespan)
 app.include_router(router)
 app.include_router(guidance_router)
+app.include_router(launch_router)
 
 
 @app.get("/api/health", operation_id="health")

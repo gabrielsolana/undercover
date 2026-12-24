@@ -158,7 +158,7 @@ This week UnderCover goes into production on AWS, and the free route uses Render
 After `uv sync` and `npm install`:
 
 - `npm run dev` starts the backend on port 8000 and the dashboard at http://localhost:5173.
-- `uv run -m agent --limit 5` works up to five waiting claims. `uv run -m agent` works the whole waiting queue; `uv run -m agent CLM-1001` works one named waiting claim. Follow the worklist on the queue page.
+- In the dashboard, **Run the agent** can work the next claim, up to five, or the whole waiting queue. OpenRouter Free is selected by default; paid launches require confirmation. From the terminal, `uv run -m agent --limit 5` works up to five waiting claims and `uv run -m agent CLM-1001` works one named claim.
 - The agent defaults to **OpenRouter Free**. Set `OPENROUTER_API_KEY` in `.env` (see [`.env.example`](.env.example)). Use `--provider ollama --model qwen3:8b` for an installed local model, or explicitly select `--provider openrouter` to allow paid inference. Free mode never falls back to paid models.
 - `uv run -m backend.seed` resets the queue to 25 waiting claims and clears recorded work. `npm run check` runs the checks without a model provider.
 

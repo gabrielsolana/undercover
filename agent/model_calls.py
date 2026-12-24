@@ -4,15 +4,22 @@ import re
 from collections.abc import Callable
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+from functools import partial
 from http import HTTPStatus
 from threading import Lock
 from time import sleep
 
+import httpx
 from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse
 from langchain_openai import ChatOpenAI
 from openai import APIConnectionError, APIStatusError, NotFoundError, RateLimitError
 
-from agent.providers import ConfigurationError
+from agent.providers import (
+    FREE_ROUTER,
+    ConfigurationError,
+    ModelSettings,
+    free_router_alternate,
+)
 
 MAX_RETRY_WAIT = 5
 REQUEST_ID = re.compile(r"[A-Za-z0-9_.-]{1,64}")
@@ -64,6 +71,18 @@ class ModelCalls(AgentMiddleware):
         self.lock = Lock()
         self.fallback = fallback
         self.alternate: ChatOpenAI | None = None
+
+    @classmethod
+    def for_settings(
+        cls, settings: ModelSettings, client: httpx.Client
+    ) -> "ModelCalls":
+        """Share the selected provider's budget and free-router recovery."""
+        fallback = (
+            partial(free_router_alternate, settings, client)
+            if settings.provider == "openrouter-free" and settings.name == FREE_ROUTER
+            else None
+        )
+        return cls(settings.max_calls, fallback=fallback)
 
     def reserve(self) -> None:
         with self.lock:

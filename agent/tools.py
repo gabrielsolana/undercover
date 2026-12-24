@@ -16,33 +16,37 @@ def backend() -> httpx.Client:
     return httpx.Client(base_url=os.getenv("BACKEND_URL") or BACKEND_URL, timeout=15)
 
 
-def call(method: str, path: str, body: dict[str, Any] | None = None) -> str:
+def call(
+    client: httpx.Client, method: str, path: str, body: dict[str, Any] | None = None
+) -> str:
     """Return tool data and refusals, but surface infrastructure errors."""
-    with backend() as client:
-        response = client.request(method, path, json=body)
-        if response.is_server_error:
-            response.raise_for_status()
-        return response.text
+    response = client.request(method, path, json=body)
+    if response.is_server_error:
+        response.raise_for_status()
+    return response.text
 
 
-def guidance_tools(claim_id: str, attempt_id: str) -> list[BaseTool]:
+def guidance_tools(
+    client: httpx.Client, claim_id: str, attempt_id: str
+) -> list[BaseTool]:
     """Make documentation tools with an audit scope fixed by the worker."""
 
     @tool
     def search_guidance(query: str) -> str:
         """Search the wording and claims manual for candidate sections."""
         path = httpx.URL("/api/guidance/search", params={"q": query})
-        return call("GET", str(path))
+        return call(client, "GET", str(path))
 
     @tool
     def list_sections(source: Source) -> str:
         """List section numbers and titles for the wording or manual."""
-        return call("GET", f"/api/guidance/{source}/sections")
+        return call(client, "GET", f"/api/guidance/{source}/sections")
 
     @tool
     def read_section(source: Source, section_id: int) -> str:
         """Read one wording or manual section in full and log it on the claim."""
         return call(
+            client,
             "POST",
             f"/api/claims/{claim_id}/guidance/{source}/{section_id}",
             {"attempt_id": attempt_id},
@@ -51,24 +55,24 @@ def guidance_tools(claim_id: str, attempt_id: str) -> list[BaseTool]:
     return [search_guidance, list_sections, read_section]
 
 
-def make_tools(claim: Claim, attempt_id: str) -> list[BaseTool]:
+def make_tools(client: httpx.Client, claim: Claim, attempt_id: str) -> list[BaseTool]:
     """Bind the claim and its related records; the model cannot pass other IDs."""
     claim_id = claim.claim_id
 
     @tool
     def get_claim() -> str:
         """Read the claim: customer's story, expense items and documents."""
-        return call("GET", f"/api/claims/{claim_id}")
+        return call(client, "GET", f"/api/claims/{claim_id}")
 
     @tool
     def get_policy() -> str:
         """Read this claim's policy: plan, add-ons, dates, cost and travelers."""
-        return call("GET", f"/api/policies/{claim.policy_id}")
+        return call(client, "GET", f"/api/policies/{claim.policy_id}")
 
     @tool
     def get_claim_history() -> str:
         """Read this customer's name and earlier claims."""
-        return call("GET", f"/api/customers/{claim.customer_id}")
+        return call(client, "GET", f"/api/customers/{claim.customer_id}")
 
     @tool
     def record_decision(
@@ -80,6 +84,7 @@ def make_tools(claim: Claim, attempt_id: str) -> list[BaseTool]:
     ) -> str:
         """Record a decision with its reason, wording citation and calculation."""
         return call(
+            client,
             "POST",
             f"/api/claims/{claim_id}/decision",
             {
@@ -96,6 +101,7 @@ def make_tools(claim: Claim, attempt_id: str) -> list[BaseTool]:
     def pay_claim(amount: float) -> str:
         """Pay the approved payout on the claim, if no sign-off is needed."""
         return call(
+            client,
             "POST",
             f"/api/claims/{claim_id}/payment",
             {"amount": amount, "attempt_id": attempt_id},
@@ -105,7 +111,7 @@ def make_tools(claim: Claim, attempt_id: str) -> list[BaseTool]:
         get_claim,
         get_policy,
         get_claim_history,
-        *guidance_tools(claim_id, attempt_id),
+        *guidance_tools(client, claim_id, attempt_id),
         record_decision,
         pay_claim,
     ]

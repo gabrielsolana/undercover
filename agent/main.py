@@ -58,7 +58,7 @@ def work(
     claim = Claim.model_validate(response.json())
     agent = create_agent(
         llm,
-        tools=tools.make_tools(claim, attempt.attempt_id),
+        tools=tools.make_tools(client, claim, attempt.attempt_id),
         system_prompt=instructions["claim"],
         middleware=middleware,
     )

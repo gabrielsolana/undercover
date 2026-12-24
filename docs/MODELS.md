@@ -2,6 +2,12 @@
 
 Start the backend with `npm run dev`. The commands below work in WSL and PowerShell. In WSL, use the project's Linux `uv` environment and run Ollama in the same WSL distro if you choose local inference.
 
+## From the dashboard
+
+The **Run the agent** panel above the claims queue lets you run the first waiting claim, up to five, or the entire waiting queue. The first option follows the displayed claim ID order and skips the planner. The other two use the queue planner. OpenRouter Free is selected by default and uses `openrouter/free`; its regular call budget still applies to **Run all claims**. Paid OpenRouter requires confirmation for each launch. The panel is disabled during any active run and shows startup or provider errors without exposing credentials.
+
+For Ollama, set `OLLAMA_MODEL` in the backend's `.env` to an already installed tool-capable tag. For paid OpenRouter, optionally set `OPENROUTER_PAID_MODEL` to override DeepSeek Flash. `OPENROUTER_API_KEY`, `AGENT_MAX_MODEL_CALLS`, and `OLLAMA_BASE_URL` are also read on the server. The dashboard does not read the CLI's `AGENT_PROVIDER` or `MODEL_NAME`; the selector and dashboard settings control the run. Keep this dashboard and API local; the pilot has no sign-in.
+
 ## OpenRouter Free (default)
 
 Add `OPENROUTER_API_KEY` to `.env` using [`.env.example`](../.env.example). Start with one waiting claim:

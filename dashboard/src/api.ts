@@ -9,6 +9,14 @@ export type Decision = "approve" | "decline" | "refer";
 
 export type StepKind = "tool_call" | "tool_result" | "message" | "section_read";
 export type WorkState = "to_do" | "in_progress" | "done" | "left_for_handler";
+export type AgentProvider = "openrouter-free" | "openrouter" | "ollama";
+export type LaunchScope = "next" | "five" | "all";
+
+export interface LaunchStatus {
+  state: "idle" | "running" | "finished" | "stopped";
+  message: string;
+  busy: boolean;
+}
 
 export interface RunItem {
   claim_id: string;
@@ -153,6 +161,22 @@ export async function request(path: string, init?: RequestInit) {
 
 export async function getLatestRun() {
   return (await request("/api/runs/latest")) as QueueRun | null;
+}
+
+export async function getLaunchStatus() {
+  return (await request("/api/agent/launch")) as LaunchStatus;
+}
+
+export async function launchAgent(
+  scope: LaunchScope,
+  provider: AgentProvider,
+  confirmPaid: boolean,
+) {
+  return (await request("/api/agent/launch", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ scope, provider, confirm_paid: confirmPaid }),
+  })) as LaunchStatus;
 }
 
 export async function listClaims() {

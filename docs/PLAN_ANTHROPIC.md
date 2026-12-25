@@ -16,5 +16,6 @@ Move the UnderCover claims agent and this project's Tiny Software Factory to the
 ## 3. Tiny Software Factory
 
 - [x] The server defaults to native Anthropic; replace OpenRouter stack entries with the Anthropic tier defaults without resetting other settings. Keep the explicit legacy provider available for rollback.
-- [x] Native Messages transport is covered by a stub; image generation/editing is unavailable in direct mode (Anthropic does not provide those tools). No OpenRouter requests in direct mode.
+- [x] Native Messages transport and both OpenRouter image routes are verified with simulated API responses. `image_create` and `image_edit` remain available with separate OpenRouter credentials and billing.
+- [x] Anthropic mode accepts explicit OpenRouter grades in the same stack. Stub tests cover paid and free OpenRouter requests, persisted mixed settings, zero-price caps and rejection of a supposedly free model that lists a per-request charge. No automatic cross-provider fallback.
 - [x] Build the client, test in an isolated factory and document how to activate the changes by restarting the existing service. No paid inference or real claims launched during verification.

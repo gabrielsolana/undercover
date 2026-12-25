@@ -51,20 +51,21 @@ it.each([
   ["Run next claim", "next"],
   ["Run 5 claims", "five"],
 ])(
-  "sends the %s scope with OpenRouter Free by default",
+  "asks before starting the %s scope with Anthropic by default",
   async (name, scope) => {
     const post = mockLauncher();
     render(<AgentLaunchPanel hasWaiting />);
     const provider = await waitForProvider();
-    expect(provider.value).toBe("openrouter-free");
+    expect(provider.value).toBe("anthropic");
     fireEvent.click(button(name));
+    expect(
+      screen.getByRole("group", { name: "Confirm possible charges" }),
+    ).toBeDefined();
+    expect(post).not.toHaveBeenCalled();
+    fireEvent.click(button("Confirm paid run"));
     await waitFor(() => {
       expect(post).toHaveBeenCalledWith(
-        JSON.stringify({
-          scope,
-          provider: "openrouter-free",
-          confirm_paid: false,
-        }),
+        JSON.stringify({ scope, provider: "anthropic", confirm_paid: true }),
       );
     });
   },

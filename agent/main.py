@@ -4,6 +4,7 @@ import json
 from uuid import uuid4
 
 import httpx
+from anthropic import AnthropicError
 from langchain.agents import create_agent
 from langchain.agents.middleware import AgentMiddleware
 from langchain_core.language_models import BaseChatModel
@@ -15,7 +16,13 @@ from agent import tools
 from backend.models import Claim
 from backend.run_models import AttemptView
 
-MODEL_FAILURES = (GraphRecursionError, OpenAIError, httpx.HTTPError, ValueError)
+MODEL_FAILURES = (
+    GraphRecursionError,
+    OpenAIError,
+    AnthropicError,
+    httpx.HTTPError,
+    ValueError,
+)
 
 
 def steps(message: BaseMessage) -> list[tuple[str, str]]:

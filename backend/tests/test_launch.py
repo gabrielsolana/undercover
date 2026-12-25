@@ -17,6 +17,8 @@ def runner(monkeypatch):
     monkeypatch.setattr(launch_routes, "launcher", launch_routes.Launcher())
     monkeypatch.setattr(launch_routes, "dotenv_values", lambda _: {})
     monkeypatch.setenv("OPENROUTER_API_KEY", "stub-key")
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "stub-anthropic-key")
+    monkeypatch.delenv("ANTHROPIC_MODEL", raising=False)
     monkeypatch.delenv("AGENT_MAX_MODEL_CALLS", raising=False)
     monkeypatch.delenv("OLLAMA_MODEL", raising=False)
     launch = Mock(return_value="Run finished.")
@@ -61,6 +63,25 @@ def test_requires_explicit_paid_confirmation(client, runner, monkeypatch):
     monkeypatch.setenv("OPENROUTER_PAID_MODEL", "example/paid")
     assert client.post(PATH, json={**payload, "confirm_paid": True}).status_code == 202
     assert runner.call_args.args[0].name == "example/paid"
+
+
+def test_anthropic_requires_confirmation_and_uses_server_model(
+    client, runner, monkeypatch
+):
+    payload = {**NEXT, "provider": "anthropic"}
+    assert client.post(PATH, json=payload).status_code == 400
+    runner.assert_not_called()
+    monkeypatch.setenv("ANTHROPIC_MODEL", "claude-haiku-5-5")
+    monkeypatch.delenv("OPENROUTER_API_KEY")
+    reply = client.post(PATH, json={**payload, "confirm_paid": True})
+    assert reply.status_code == 202
+    settings = runner.call_args.args[0]
+    assert (settings.provider, settings.name, settings.max_calls) == (
+        "anthropic",
+        "claude-haiku-5-5",
+        25,
+    )
+    assert "stub-anthropic-key" not in reply.text
 
 
 def test_ollama_requires_local_model_not_openrouter_key(client, runner, monkeypatch):

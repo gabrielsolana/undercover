@@ -14,7 +14,15 @@ const SCOPES: Record<LaunchScope, { button: string; detail: string }> = {
   all: { button: "Run all claims", detail: "all waiting claims" },
 };
 const SCOPE_ORDER: LaunchScope[] = ["next", "five", "all"];
+const PROVIDER_LABEL: Record<AgentProvider, string> = {
+  anthropic: "Anthropic API",
+  "openrouter-free": "OpenRouter Free",
+  openrouter: "OpenRouter Paid",
+  ollama: "Ollama",
+};
 const PROVIDER_HINT: Record<AgentProvider, string> = {
+  anthropic:
+    "Uses Anthropic API credits or incurs API charges. Each run requires confirmation.",
   "openrouter-free": "The free call budget or provider quota can pause a run.",
   openrouter:
     "Paid inference can incur charges. Each run requires confirmation.",
@@ -29,7 +37,7 @@ export function AgentLaunchPanel({
     error: pollError,
     reload,
   } = usePolling(getLaunchStatus, 2000);
-  const [provider, setProvider] = useState<AgentProvider>("openrouter-free");
+  const [provider, setProvider] = useState<AgentProvider>("anthropic");
   const [confirm, setConfirm] = useState<LaunchScope | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [launchError, setLaunchError] = useState("");
@@ -58,7 +66,7 @@ export function AgentLaunchPanel({
   }
 
   function choose(scope: LaunchScope) {
-    if (provider === "openrouter") {
+    if (provider === "anthropic" || provider === "openrouter") {
       setLaunchError("");
       setConfirm(scope);
     } else {
@@ -82,9 +90,11 @@ export function AgentLaunchPanel({
               setProvider(event.target.value as AgentProvider);
             }}
           >
-            <option value="openrouter-free">OpenRouter Free</option>
-            <option value="openrouter">OpenRouter Paid</option>
-            <option value="ollama">Ollama</option>
+            {Object.entries(PROVIDER_LABEL).map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
           </select>
         </label>
         <div className="launch-buttons">
@@ -110,8 +120,8 @@ export function AgentLaunchPanel({
           aria-label="Confirm possible charges"
         >
           <p>
-            Run {SCOPES[confirm].detail} with OpenRouter Paid? This can incur
-            charges.
+            Run {SCOPES[confirm].detail} with {PROVIDER_LABEL[provider]}? This
+            can incur charges.
           </p>
           <div className="launch-buttons">
             <button

@@ -9,16 +9,26 @@ from typing import Literal, cast
 from urllib.parse import urlsplit
 
 import httpx
+from langchain_anthropic import ChatAnthropic
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, Field, SecretStr, ValidationError
 
-Provider = Literal["openrouter-free", "ollama", "openrouter"]
-PROVIDERS: tuple[Provider, ...] = ("openrouter-free", "ollama", "openrouter")
+Provider = Literal["anthropic", "openrouter-free", "ollama", "openrouter"]
+PROVIDERS: tuple[Provider, ...] = (
+    "anthropic",
+    "openrouter-free",
+    "ollama",
+    "openrouter",
+)
+ANTHROPIC_DEFAULT = "claude-sonnet-5-5"
+ANTHROPIC_URL = "https://api.anthropic.com"
+ANTHROPIC_MODEL = re.compile(r"claude-[a-z0-9-]+")
+ANTHROPIC_OUTPUT_TOKENS = 4096
 FREE_ROUTER = "openrouter/free"
 PAID_DEFAULT = "deepseek/deepseek-v4.1-flash"
 OPENROUTER_URL = "https://openrouter.ai/api/v1"
 OLLAMA_URL = "http://127.0.0.1:11434"
-DEFAULT_FREE_CALLS = 25
+DEFAULT_MAX_CALLS = 25
 FREE_MODEL = re.compile(r"[\w.-]+/[\w.-]+:free", re.ASCII)
 
 
@@ -39,8 +49,21 @@ class ModelSettings:
     def local(self) -> bool:
         return self.provider == "ollama"
 
-    def make_model(self, client: httpx.Client) -> ChatOpenAI:
+    def make_model(self, client: httpx.Client) -> ChatOpenAI | ChatAnthropic:
         """Create one model on the validated endpoint, without SDK retries."""
+        if self.provider == "anthropic":
+            return ChatAnthropic(
+                model_name=self.name,
+                base_url=self.base_url,
+                api_key=self.api_key,
+                max_tokens_to_sample=ANTHROPIC_OUTPUT_TOKENS,
+                timeout=45,
+                max_retries=0,
+                stop=None,
+            )
+        return self.make_openai_model(client)
+
+    def make_openai_model(self, client: httpx.Client) -> ChatOpenAI:
         extra = None
         if self.provider == "openrouter-free":
             extra = {
@@ -62,10 +85,10 @@ class ModelSettings:
         )
 
 
-def call_limit(value: str | int | None, *, free: bool) -> int | None:
+def call_limit(value: str | int | None, *, capped: bool) -> int | None:
     """Choose a positive, per-run call cap independently of the claim cap."""
     if value is None:
-        return DEFAULT_FREE_CALLS if free else None
+        return DEFAULT_MAX_CALLS if capped else None
     try:
         limit = int(value)
     except ValueError as error:
@@ -116,19 +139,33 @@ def resolve_settings(
     model: str | None = None,
     max_calls: int | None = None,
 ) -> ModelSettings:
-    """Resolve CLI overrides, then environment, with a free default."""
-    selected = provider or env.get("AGENT_PROVIDER") or "openrouter-free"
+    """Resolve CLI overrides, then environment, with direct Anthropic by default."""
+    selected = provider or env.get("AGENT_PROVIDER") or "anthropic"
     if selected not in PROVIDERS:
         raise ConfigurationError(
             f"AGENT_PROVIDER must be one of: {', '.join(PROVIDERS)}."
         )
     mode = cast("Provider", selected)
-    name = model if model is not None else env.get("MODEL_NAME")
+    model_var = "ANTHROPIC_MODEL" if mode == "anthropic" else "MODEL_NAME"
+    name = model if model is not None else env.get(model_var)
     name = (name or "").strip() or None
     budget = call_limit(
         max_calls if max_calls is not None else env.get("AGENT_MAX_MODEL_CALLS"),
-        free=mode == "openrouter-free",
+        capped=mode in {"anthropic", "openrouter-free"},
     )
+    if mode == "anthropic":
+        if name and not ANTHROPIC_MODEL.fullmatch(name):
+            raise ConfigurationError(
+                "Use a native Claude model ID with Anthropic, e.g. claude-sonnet-5-5."
+            )
+        key = env.get("ANTHROPIC_API_KEY", "").strip()
+        if not key:
+            raise ConfigurationError(
+                "Set ANTHROPIC_API_KEY in .env for direct Anthropic."
+            )
+        return ModelSettings(
+            mode, name or ANTHROPIC_DEFAULT, ANTHROPIC_URL, SecretStr(key), budget
+        )
     if mode == "ollama":
         return ModelSettings(
             mode,
@@ -246,7 +283,7 @@ def free_router_alternate(settings: ModelSettings, client: httpx.Client) -> Chat
     if not candidates:
         raise ConfigurationError("No alternative free model with tools is listed.")
     alternate = max(candidates, key=lambda entry: entry.context_length or 0)
-    return replace(settings, name=alternate.id).make_model(client)
+    return replace(settings, name=alternate.id).make_openai_model(client)
 
 
 def preflight(settings: ModelSettings, client: httpx.Client) -> None:

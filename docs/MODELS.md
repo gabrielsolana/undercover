@@ -1,14 +1,24 @@
-# Running the claims agent with free or local models
+# Running the claims agent
 
 Start the backend with `npm run dev`. The commands below work in WSL and PowerShell. In WSL, use the project's Linux `uv` environment and run Ollama in the same WSL distro if you choose local inference.
 
 ## From the dashboard
 
-The **Run the agent** panel above the claims queue lets you run the first waiting claim, up to five, or the entire waiting queue. The first option follows the displayed claim ID order and skips the planner. The other two use the queue planner. OpenRouter Free is selected by default and uses `openrouter/free`; its regular call budget still applies to **Run all claims**. Paid OpenRouter requires confirmation for each launch. The panel is disabled during any active run and shows startup or provider errors without exposing credentials.
+The **Run the agent** panel above the claims queue lets you run the first waiting claim, up to five, or the entire waiting queue. The first option follows the displayed claim ID order and skips the planner. The other two use the queue planner. Anthropic API is selected by default. Direct Anthropic and paid OpenRouter require confirmation for each launch. The per-run call budget still applies to **Run all claims**. The panel is disabled during any active run and shows startup or provider errors without exposing credentials.
 
 For Ollama, set `OLLAMA_MODEL` in the backend's `.env` to an already installed tool-capable tag. For paid OpenRouter, optionally set `OPENROUTER_PAID_MODEL` to override DeepSeek Flash. `OPENROUTER_API_KEY`, `AGENT_MAX_MODEL_CALLS`, and `OLLAMA_BASE_URL` are also read on the server. The dashboard does not read the CLI's `AGENT_PROVIDER` or `MODEL_NAME`; the selector and dashboard settings control the run. Keep this dashboard and API local; the pilot has no sign-in.
 
-## OpenRouter Free (default)
+## Direct Anthropic (default)
+
+Set `ANTHROPIC_API_KEY` in the backend's `.env`. The CLI and dashboard default to `claude-sonnet-5-5` and read the optional `ANTHROPIC_MODEL` override. Use a native model ID from your Anthropic API workspace, without an `anthropic/` prefix. The API has separate billing from the Claude web app; check the credits and spending limit of the workspace tied to the key. The default 25 call attempts per run are not a dollar limit. The CLI starts a potentially billable run when invoked; narrow the scope and call count when testing. Anthropic never falls back to OpenRouter.
+
+## The local Tiny Software Factory
+
+The factory has its own provider, independent of the claims dashboard. It reads `ANTHROPIC_API_KEY` from the same root `.env` and defaults to `TSF_PROVIDER=anthropic`. When it opens an existing OpenRouter stack, it uses the direct Anthropic stack without changing the selected grade or other settings: Opus 5.5 for SOTA, Sonnet 5.5 for Workhorse A and selected Workhorse grades, and Haiku 5.5 for Lightweight and the lower Workhorse grades. It does not send requests to OpenRouter. `image_create` and `image_edit` are unavailable in this mode because they require a separate provider. Existing pages and images are kept.
+
+Wait for the factory to be idle, then run `just restart` in `.tsf/` from the same shell and operating system that started that factory. Do not start a WSL copy against a live Windows factory database. If the factory was started manually, restart it using the original launcher. On startup the factory log should report `provider: anthropic`. The previous provider is still available as an explicit rollback with `TSF_PROVIDER=openrouter` and a compatible OpenRouter stack; it is never an automatic fallback.
+
+## OpenRouter Free (explicit opt-in)
 
 Add `OPENROUTER_API_KEY` to `.env` using [`.env.example`](../.env.example). Start with one waiting claim:
 
@@ -42,7 +52,7 @@ Only select this mode if you intend to allow charges:
 uv run -m agent --provider openrouter --model deepseek/deepseek-v4.1-flash CLM-1001
 ```
 
-The CLI flags `--provider`, `--model`, and `--max-model-calls` override `AGENT_PROVIDER`, `MODEL_NAME`, and `AGENT_MAX_MODEL_CALLS`, respectively. Shell environment variables take priority over `.env`. Ollama and explicit OpenRouter mode have no local call cap unless you configure one.
+The CLI flags `--provider`, `--model`, and `--max-model-calls` override `AGENT_PROVIDER`, the selected provider's environment setting (`ANTHROPIC_MODEL` for Anthropic, `MODEL_NAME` otherwise), and `AGENT_MAX_MODEL_CALLS`, respectively. Shell environment variables take priority over `.env`. Ollama and explicit OpenRouter mode have no local call cap unless you configure one.
 
 ## Verify without touching the daily queue
 

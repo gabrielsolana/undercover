@@ -106,7 +106,9 @@ def test_provider_errors_interrupt_without_fallback(
     api, replies, retry_after, limit, result
 ):
     expected, message = result
-    settings = resolve_settings({"OPENROUTER_API_KEY": "stub"})
+    settings = resolve_settings(
+        {"OPENROUTER_API_KEY": "stub"}, provider="openrouter-free"
+    )
 
     def unexpected_fallback():
         pytest.fail("Non-404 errors must not change the model")
@@ -288,7 +290,9 @@ def test_cli_recovers_from_free_router_404_and_keeps_scope(api, monkeypatch, cap
 def test_free_router_404_stops_without_a_working_verified_alternative(
     api, available, limit, expected
 ):
-    settings = resolve_settings({"OPENROUTER_API_KEY": "stub"})
+    settings = resolve_settings(
+        {"OPENROUTER_API_KEY": "stub"}, provider="openrouter-free"
+    )
     models = []
 
     def route(request):

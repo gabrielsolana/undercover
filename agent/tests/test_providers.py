@@ -10,6 +10,7 @@ from agent.providers import ConfigurationError, preflight, resolve_settings
 from agent.tests.test_agent import calls, decision, evidence, stub
 
 KEY = {"OPENROUTER_API_KEY": "stub-secret"}
+ANTHROPIC_KEY = {"ANTHROPIC_API_KEY": "stub-anthropic-secret"}
 MODEL = "example/model:free"
 LOCAL_MODEL = "qwen3:8b"
 LOCAL_INFO = {
@@ -19,7 +20,14 @@ LOCAL_INFO = {
 
 
 def test_provider_defaults_and_paid_opt_in():
-    free = resolve_settings(KEY)
+    direct = resolve_settings({**ANTHROPIC_KEY, "MODEL_NAME": "legacy/model"})
+    assert (direct.provider, direct.name, direct.max_calls) == (
+        "anthropic",
+        "claude-sonnet-5-5",
+        25,
+    )
+    assert "stub-anthropic-secret" not in repr(direct)
+    free = resolve_settings(KEY, provider="openrouter-free")
     assert (free.provider, free.name, free.max_calls) == (
         "openrouter-free",
         "openrouter/free",
@@ -41,9 +49,21 @@ def test_provider_defaults_and_paid_opt_in():
 @pytest.mark.parametrize(
     ("env", "message"),
     [
-        ({}, "OPENROUTER_API_KEY"),
-        ({"MODEL_NAME": "deepseek/deepseek-v4.1-flash"}, "Free mode requires"),
-        ({"MODEL_NAME": "model:free"}, "Free mode requires"),
+        ({}, "ANTHROPIC_API_KEY"),
+        ({**KEY}, "ANTHROPIC_API_KEY"),
+        ({"ANTHROPIC_MODEL": "anthropic/claude-sonnet-5.5"}, "native Claude model ID"),
+        ({"AGENT_PROVIDER": "openrouter-free"}, "OPENROUTER_API_KEY"),
+        (
+            {
+                "AGENT_PROVIDER": "openrouter-free",
+                "MODEL_NAME": "deepseek/deepseek-v4.1-flash",
+            },
+            "Free mode requires",
+        ),
+        (
+            {"AGENT_PROVIDER": "openrouter-free", "MODEL_NAME": "model:free"},
+            "Free mode requires",
+        ),
         ({"AGENT_PROVIDER": "unknown"}, "AGENT_PROVIDER"),
         ({"AGENT_PROVIDER": "ollama"}, "installed Ollama tag"),
         ({"AGENT_PROVIDER": "ollama", "MODEL_NAME": "example:cloud"}, "Cloud"),
@@ -236,7 +256,7 @@ def test_ollama_preflight_checks_installed_local_model(status, payload, message)
     [{"prompt": "0", "completion": "0"}, {"prompt": "0", "completion": "0.01"}],
 )
 def test_named_openrouter_model_requires_free_pricing_and_tools(parameters, pricing):
-    settings = resolve_settings(KEY, model=MODEL)
+    settings = resolve_settings(KEY, provider="openrouter-free", model=MODEL)
 
     def catalog(request):
         assert str(request.url) == "https://openrouter.ai/api/v1/models"

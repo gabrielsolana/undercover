@@ -21,9 +21,11 @@ def parse(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--provider",
         choices=PROVIDERS,
-        help="model provider (default: openrouter-free)",
+        help="model provider (default: anthropic)",
     )
-    parser.add_argument("--model", help="override MODEL_NAME for this run")
+    parser.add_argument(
+        "--model", help="override the selected provider's model for this run"
+    )
     parser.add_argument(
         "--max-model-calls", type=int, help="cap on model calls including retries"
     )

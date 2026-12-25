@@ -10,6 +10,9 @@ from threading import Lock
 from time import sleep
 
 import httpx
+from anthropic import APIConnectionError as AnthropicConnectionError
+from anthropic import APIStatusError as AnthropicStatusError
+from anthropic import RateLimitError as AnthropicRateLimitError
 from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse
 from langchain_openai import ChatOpenAI
 from openai import APIConnectionError, APIStatusError, NotFoundError, RateLimitError
@@ -43,7 +46,7 @@ def retry_delay(header: str | None) -> float:
             return 1
 
 
-def provider_error(error: APIStatusError) -> str | None:
+def provider_error(error: APIStatusError | AnthropicStatusError) -> str | None:
     """Distinguish provider-wide failures from request-specific errors."""
     match error.status_code:
         case HTTPStatus.UNAUTHORIZED | HTTPStatus.FORBIDDEN:
@@ -57,7 +60,13 @@ def provider_error(error: APIStatusError) -> str | None:
         case status if status >= HTTPStatus.INTERNAL_SERVER_ERROR:
             return "The model provider is unavailable. Try again when it recovers."
         case _:
-            return None
+            if (
+                isinstance(error, AnthropicStatusError)
+                and "credit balance" in error.message.lower()
+            ):
+                return (
+                    "Anthropic API credits are insufficient. Check workspace billing."
+                )
 
 
 class ModelCalls(AgentMiddleware):
@@ -99,7 +108,7 @@ class ModelCalls(AgentMiddleware):
         self.reserve()
         try:
             return handler(request)
-        except RateLimitError as error:
+        except (RateLimitError, AnthropicRateLimitError) as error:
             delay = retry_delay(error.response.headers.get("Retry-After"))
             if not 0 <= delay <= MAX_RETRY_WAIT:
                 raise
@@ -138,15 +147,17 @@ class ModelCalls(AgentMiddleware):
     ) -> ModelResponse:
         try:
             return self.call(request, handler)
-        except APIConnectionError as error:
+        except (APIConnectionError, AnthropicConnectionError) as error:
             raise ProviderInterrupted(
                 "The model provider did not respond. Check it before starting again."
             ) from error
-        except APIStatusError as error:
+        except (APIStatusError, AnthropicStatusError) as error:
             message = provider_error(error)
             if message is None:
                 raise
-            request_id = error.response.headers.get("x-request-id", "")
+            request_id = error.response.headers.get(
+                "request-id"
+            ) or error.response.headers.get("x-request-id", "")
             trace = (
                 f", request {request_id}" if REQUEST_ID.fullmatch(request_id) else ""
             )

@@ -67,7 +67,7 @@ def dashboard_settings(provider: Provider) -> ModelSettings:
         "openrouter": env.get("OPENROUTER_PAID_MODEL", "").strip() or PAID_DEFAULT,
         "ollama": env.get("OLLAMA_MODEL", ""),
     }
-    return resolve_settings(env, provider=provider, model=models[provider])
+    return resolve_settings(env, provider=provider, model=models.get(provider))
 
 
 def live_run(db: sqlite3.Connection) -> bool:
@@ -162,7 +162,7 @@ def launch_agent(
         raise HTTPException(
             HTTPStatus.FORBIDDEN, "Use the local dashboard to launch the agent."
         )
-    if launch.provider == "openrouter" and not launch.confirm_paid:
+    if launch.provider in {"anthropic", "openrouter"} and not launch.confirm_paid:
         raise HTTPException(
             HTTPStatus.BAD_REQUEST, "Confirm possible charges before launching."
         )

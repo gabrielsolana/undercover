@@ -9,7 +9,8 @@ export type Decision = "approve" | "decline" | "refer";
 
 export type StepKind = "tool_call" | "tool_result" | "message" | "section_read";
 export type WorkState = "to_do" | "in_progress" | "done" | "left_for_handler";
-export type AgentProvider = "openrouter-free" | "openrouter" | "ollama";
+export type AgentProvider =
+  "anthropic" | "openrouter-free" | "openrouter" | "ollama";
 export type LaunchScope = "next" | "five" | "all";
 
 export interface LaunchStatus {

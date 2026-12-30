@@ -72,3 +72,7 @@ labs/*_desk/
 *.swp
 .DS_Store
 Thumbs.db
+
+# TSF factory runtime data
+.data/
+*.log

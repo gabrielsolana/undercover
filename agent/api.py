@@ -12,6 +12,18 @@ backend = httpx.Client(base_url=f"{BACKEND_URL}/api", timeout=30)
 DecisionKind = Literal["approve", "decline", "refer"]
 DocumentName = Literal["policy_wording", "claims_manual"]
 StepKind = Literal["tool_call", "tool_result", "message", "reading"]
+Benefit = Literal[
+    "trip_cancellation",
+    "trip_interruption",
+    "trip_delay",
+    "baggage_delay",
+    "baggage",
+    "passport",
+    "emergency_medical",
+]
+LineKind = Literal[
+    "item", "electronics", "cash", "expense", "hotel", "meals_without_receipts"
+]
 
 
 class Todo(TypedDict):
@@ -78,6 +90,16 @@ def record_decision(
         "reason": reason,
     }
     return _call("POST", f"/claims/{claim_id}/decision", json=body)
+
+
+def calculate_payout(
+    claim_id: str,
+    benefit: Benefit,
+    lines: list[dict[str, Any]],
+    paid_by_others: float,
+) -> dict[str, Any]:
+    body = {"benefit": benefit, "lines": lines, "paid_by_others": paid_by_others}
+    return _call("POST", f"/claims/{claim_id}/payout", json=body)
 
 
 def pay_claim(claim_id: str, amount: float) -> dict[str, Any]:

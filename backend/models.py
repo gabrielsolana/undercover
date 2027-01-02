@@ -11,6 +11,18 @@ DecisionKind = Literal["approve", "decline", "refer"]
 StepKind = Literal["tool_call", "tool_result", "message", "reading", "error"]
 TodoStatus = Literal["to_do", "in_progress", "done", "left_for_handler"]
 DocumentName = Literal["policy_wording", "claims_manual"]
+Benefit = Literal[
+    "trip_cancellation",
+    "trip_interruption",
+    "trip_delay",
+    "baggage_delay",
+    "baggage",
+    "passport",
+    "emergency_medical",
+]
+LineKind = Literal[
+    "item", "electronics", "cash", "expense", "hotel", "meals_without_receipts"
+]
 
 
 class Item(BaseModel):
@@ -169,6 +181,42 @@ class DecisionRequest(BaseModel):
 
 class PaymentRequest(BaseModel):
     amount: float = Field(gt=0, description="The approved payout in US dollars")
+
+
+class Line(BaseModel):
+    """One covered item or expense on a claim."""
+
+    description: str = Field(min_length=1)
+    amount: float = Field(ge=0, description="The total for the line, before limits")
+    quantity: int = Field(ge=1, description="Separate items; a pair or set is one")
+    kind: LineKind
+    nights: int = Field(ge=0, description="For a hotel, the nights; otherwise 0")
+    hours: float = Field(ge=0, description="For meals without receipts, the delay")
+
+
+class PayoutRequest(BaseModel):
+    """The covered lines of an approved claim, for working out its payout."""
+
+    benefit: Benefit
+    lines: list[Line] = Field(description="The covered lines, excluded ones left out")
+    paid_by_others: float = Field(
+        ge=0, description="What a carrier, hotel or other party paid for the loss"
+    )
+
+
+class PayoutStep(BaseModel):
+    """One line of the calculation."""
+
+    step: str
+    amount: float
+
+
+class Payout(BaseModel):
+    """The payout on a claim, the calculation behind it, and whether it waits."""
+
+    calculation: list[PayoutStep]
+    payout: float
+    needs_sign_off: bool
 
 
 class SignOffRequest(BaseModel):

@@ -7,7 +7,7 @@ from collections.abc import AsyncIterator, Iterator
 from contextlib import asynccontextmanager, closing
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 
@@ -25,6 +25,8 @@ from backend.models import (
     Instructions,
     Payment,
     PaymentRequest,
+    Payout,
+    PayoutRequest,
     Policy,
     PreviousClaim,
     Run,
@@ -38,6 +40,7 @@ from backend.models import (
     Todo,
     TodosRequest,
 )
+from backend.payouts import work_out_payout
 
 INSTRUCTIONS = Path(__file__).parent / "instructions"
 ATTEMPTS = 2
@@ -86,6 +89,16 @@ def find_claim(db: sqlite3.Connection, claim_id: str) -> sqlite3.Row:
     if row is None:
         raise HTTPException(404, f"Claim {claim_id} not found")
     return row
+
+
+def find_policy(db: sqlite3.Connection, policy_id: str) -> dict[str, Any]:
+    """Return one policy's record, or raise a 404."""
+    row = db.execute(
+        "SELECT record FROM policies WHERE policy_id = ?", (policy_id,)
+    ).fetchone()
+    if row is None:
+        raise HTTPException(404, f"Policy {policy_id} not found")
+    return json.loads(row["record"])
 
 
 def to_summary(row: sqlite3.Row) -> ClaimSummary:
@@ -188,12 +201,7 @@ def get_claim(claim_id: str, db: Database) -> Claim:
 @app.get("/api/policies/{policy_id}", operation_id="get_policy")
 def get_policy(policy_id: str, db: Database) -> Policy:
     """Get a policy: the plan, add-ons, purchase date, trip and travelers."""
-    row = db.execute(
-        "SELECT record FROM policies WHERE policy_id = ?", (policy_id,)
-    ).fetchone()
-    if row is None:
-        raise HTTPException(404, f"Policy {policy_id} not found")
-    return Policy(**json.loads(row["record"]))
+    return Policy(**find_policy(db, policy_id))
 
 
 @app.get("/api/customers/{customer_id}/claims", operation_id="get_claim_history")
@@ -290,6 +298,13 @@ def record_decision(claim_id: str, request: DecisionRequest, db: Database) -> Cl
         ("waiting_for_sign_off" if held else "decided", claim_id),
     )
     return to_claim(find_claim(db, claim_id))
+
+
+@app.post("/api/claims/{claim_id}/payout", operation_id="calculate_payout")
+def calculate_payout(claim_id: str, request: PayoutRequest, db: Database) -> Payout:
+    """Work out the payout on a claim with UnderCover's payout rules."""
+    policy_id = json.loads(find_claim(db, claim_id)["record"])["policy_id"]
+    return work_out_payout(find_policy(db, policy_id), request, approval_limit(db))
 
 
 @app.post("/api/claims/{claim_id}/payment", operation_id="pay_claim")

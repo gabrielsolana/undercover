@@ -5,10 +5,10 @@ import os
 import sqlite3
 from contextlib import closing
 from pathlib import Path
-from typing import Any
+
+from backend.data import load, read
 
 ROOT = Path(__file__).resolve().parent.parent
-DATA = ROOT / "data"
 DOCUMENTS = {"policy_wording": "Policy wording", "claims_manual": "Claims manual"}
 
 SCHEMA = """
@@ -107,11 +107,6 @@ def connect() -> sqlite3.Connection:
     return connection
 
 
-def load(name: str) -> Any:
-    """Read one of the JSON files in data/."""
-    return json.loads((DATA / name).read_text(encoding="utf-8"))
-
-
 def seed(path: Path) -> dict[str, int]:
     """Build a fresh database at path from data/ and count what it holds."""
     company = load("company.json")
@@ -127,10 +122,7 @@ def seed(path: Path) -> dict[str, int]:
         )
         connection.executemany(
             "INSERT INTO documents VALUES (?, ?, ?)",
-            [
-                (name, title, (DATA / f"{name}.md").read_text(encoding="utf-8"))
-                for name, title in DOCUMENTS.items()
-            ],
+            [(name, title, read(f"{name}.md")) for name, title in DOCUMENTS.items()],
         )
         connection.executemany(
             "INSERT INTO handlers VALUES (?, ?, ?, ?)",

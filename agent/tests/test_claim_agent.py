@@ -1,4 +1,5 @@
 import itertools
+import json
 import logging
 
 import pytest
@@ -74,6 +75,31 @@ def test_payment_over_the_limit_is_refused(client):
         "Refused with status 403: A payout over $1,000.00 needs a handler's sign-off"
     )
     assert client.get("/api/claims/CLM-1002").json()["payment"] is None
+
+
+def test_the_payout_tool_applies_the_payout_rules(client):
+    suitcase = {
+        "description": "Hard-shell suitcase",
+        "amount": 480,
+        "quantity": 1,
+        "kind": "item",
+        "nights": 0,
+        "hours": 0,
+    }
+    payout = call(
+        "calculate_payout", benefit="baggage", lines=[suitcase], paid_by_others=100
+    )
+    work("CLM-1011", stub(payout, *decide("approve", 150.0)))
+
+    steps = [(s["kind"], s["content"]) for s in steps_of(client, "CLM-1011")]
+    assert steps[0][1].startswith('calculate_payout(benefit="baggage", lines=')
+    assert steps[1][0] == "tool_result"
+    result = json.loads(steps[1][1].removeprefix("calculate_payout: "))
+    assert result["calculation"][0] == {
+        "step": "Hard-shell suitcase, limited to $300.00",
+        "amount": 300.0,
+    }
+    assert result["payout"] == 150.0
 
 
 def test_an_approval_left_unpaid_says_so():

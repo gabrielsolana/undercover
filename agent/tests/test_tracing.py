@@ -1,6 +1,7 @@
 from contextlib import contextmanager
 
 from langchain_core.messages import AIMessage
+from langgraph.checkpoint.memory import InMemorySaver
 
 from agent import harness
 from agent.tests.stub_model import call, decide, stub
@@ -26,7 +27,8 @@ def thread_of(client, claim_id):
 
 def test_a_claim_is_traced_in_a_session_for_its_claim_and_thread(client, monkeypatch):
     with seen_sessions(monkeypatch) as sessions:
-        harness.work_claim("CLM-1003", harness.claim_agent(stub(*decide("refer", 0))))
+        agent = harness.claim_agent(stub(*decide("refer", 0)), InMemorySaver())
+        harness.work_claim("CLM-1003", agent)
     assert sessions == [f"CLM-1003/{thread_of(client, 'CLM-1003')}"]
 
 

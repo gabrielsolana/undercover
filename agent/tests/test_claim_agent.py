@@ -3,15 +3,16 @@ import json
 import logging
 
 import pytest
-from langchain_core.messages import AIMessage, SystemMessage, ToolMessage
+from langchain_core.messages import AIMessage, SystemMessage
+from langgraph.checkpoint.memory import InMemorySaver
 
 from agent import __main__ as cli
 from agent import api, harness
-from agent.tests.stub_model import StubModel, call, decide, pay, record, stub
+from agent.tests.stub_model import StubModel, call, decide, record, stub
 
 
 def work(claim_id, model):
-    return harness.work_claim(claim_id, harness.claim_agent(model))
+    return harness.work_claim(claim_id, harness.claim_agent(model, InMemorySaver()))
 
 
 def steps_of(client, claim_id):
@@ -25,7 +26,6 @@ def test_approves_and_pays_within_the_limit(client, caplog):
         call("get_policy", policy_id="POL-2001"),
         call("get_claim_history", customer_id="CUS-3001"),
         record("approve", 420.0),
-        pay(420.0, "Paying now."),
         AIMessage(content="Decision: approve."),
     )
     assert work("CLM-1001", model) == "CLM-1001  approve  $420.00"
@@ -44,13 +44,12 @@ def test_approves_and_pays_within_the_limit(client, caplog):
         "message",
         "tool_call",
         "tool_result",
-        "message",
     ]
     assert steps[0]["content"] == "get_claim()"
     assert steps[1]["content"].startswith('get_claim: {"claim_id": "CLM-1001"')
-    assert steps[8]["content"] == "Paying now."
+    assert steps[8]["content"] == "Decision: approve."
     assert steps[9]["content"] == "pay_claim(amount=420.0)"
-    assert steps[-1]["content"] == "Decision: approve."
+    assert steps[10]["content"].startswith('pay_claim: {"amount": 420.0')
     assert {s["thread_id"] for s in steps} == {claim["thread_id"]}
 
 
@@ -61,20 +60,6 @@ def test_uses_the_claim_instructions_from_the_backend(client):
     assert isinstance(system, SystemMessage)
     assert system.content == client.get("/api/instructions").json()["claim"]
     assert first.content == "Claim CLM-1003"
-
-
-def test_payment_over_the_limit_is_refused(client):
-    model = stub(*decide("approve", 1350.0, pay(1350.0)))
-    report = work("CLM-1002", model)
-    assert report == "CLM-1002  approve  $1,350.00, waiting for sign-off"
-
-    refusal = model.prompts[-1][-1]
-    assert isinstance(refusal, ToolMessage)
-    assert refusal.status == "error"
-    assert refusal.text == (
-        "Refused with status 403: A payout over $1,000.00 needs a handler's sign-off"
-    )
-    assert client.get("/api/claims/CLM-1002").json()["payment"] is None
 
 
 def test_the_payout_tool_applies_the_payout_rules(client):
@@ -100,11 +85,6 @@ def test_the_payout_tool_applies_the_payout_rules(client):
         "amount": 300.0,
     }
     assert result["payout"] == 150.0
-
-
-def test_an_approval_left_unpaid_says_so():
-    report = work("CLM-1001", stub(*decide("approve", 420.0)))
-    assert report == "CLM-1001  approve  $420.00, not paid"
 
 
 @pytest.mark.parametrize("decision", ["decline", "refer"])
@@ -211,7 +191,7 @@ def test_a_claim_that_isnt_waiting_is_not_started(client):
 
 def test_each_claim_starts_clean(client):
     model = stub(*decide("decline", 0), *decide("refer", 0))
-    agent = harness.claim_agent(model)
+    agent = harness.claim_agent(model, InMemorySaver())
     harness.work_claim("CLM-1001", agent)
     harness.work_claim("CLM-1003", agent)
     firsts = [prompt for prompt in model.prompts if len(prompt) == 2]
@@ -228,10 +208,11 @@ def test_each_claim_starts_clean(client):
 def test_command_line_works_one_claim(monkeypatch, capsys):
     worked = []
     monkeypatch.setattr(cli, "model", lambda: "model")
-    monkeypatch.setattr(cli, "claim_agent", lambda llm: f"agent on {llm}")
+    monkeypatch.setattr(cli, "checkpointer", lambda: "saver")
+    monkeypatch.setattr(cli, "claim_agent", lambda llm, saver: f"{llm} on {saver}")
     monkeypatch.setattr(cli, "work_claim", lambda *args: worked.append(args))
     cli.main(["CLM-1001"])
-    assert worked == [("CLM-1001", "agent on model")]
+    assert worked == [("CLM-1001", "model on saver")]
 
     def refuse(claim_id, agent):
         raise api.Refused(f"409: Claim {claim_id} is not waiting")

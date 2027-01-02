@@ -21,7 +21,7 @@ START -> agent -> tools -> agent ...   (while the model calls tools)
          pay   -> END
 ```
 
-- **State:** `messages` (with `add_messages`), `claim_id` and `model_calls`. The decision and the payment live in the backend, never in the state, so the backend stays the one record of them.
+- **State:** `messages` (with `add_messages`) and `model_calls`. The claim id comes in the graph's context, `ClaimContext`, as the tools already use it. The decision and the payment live in the backend, never in the state, so the backend stays the one record of them.
 - **agent:** calls the model with the claim tools, counts the call, and fails the claim after 30 model calls, as `ModelCallLimitMiddleware` does today. It records the reply's text and each tool call as steps on the claim, as `RecordSteps.after_model` does today.
 - **tools:** LangGraph's `ToolNode` with the claim tools. Its `wrap_tool_call` records each tool result and any artifact, such as a section read, as steps. Its `handle_tool_errors` returns the backend's refusals to the model and lets any other error stop the claim. These take the place of the middleware.
 - **check:** reads the claim from the backend and routes on what the backend says: `waiting_for_sign_off` goes to `sign_off`, an unpaid approval goes to `pay`, and anything else ends. The graph never compares a payout with the limit itself.
@@ -34,7 +34,7 @@ The claim agent loses its `pay_claim` tool and gains `calculate_payout`. Its too
 
 - The graph is compiled with a checkpointer and invoked with `durability="sync"`, so each step is saved before the next one starts. The claim's thread id is the graph's thread id, so a claim's thread can always be found again from the backend's record.
 - **Checkpointer:** LangGraph's synchronous `PostgresSaver` on a `psycopg_pool.ConnectionPool` of at most 4 connections. It uses the settings LangGraph asks for (`autocommit=True`, `prepare_threshold=0`, `row_factory=dict_row`) and `search_path=undercover`, so its tables sit in our schema. `setup()` runs when it is built. Without `DATABASE_URL`, as in the tests, the claim graph gets an `InMemorySaver`. A test shares one saver between two graphs to stand for a restart. The `PostgresSaver` path is checked live.
-- **Carrying on:** `carry_on()` runs when the agent starts, in the command line and in the service. It picks up every claim that is `in_progress`, on the claim's own thread, without a new attempt:
+- **Carrying on:** `carry_on()` runs when the agent starts, in the command line and in the service. It picks up every claim that is `in_progress`, and every approval not yet paid, on the claim's own thread, without a new attempt. An approval within the limit is `decided` as soon as it is recorded, so a stop before the `pay` node would otherwise leave it unpaid:
   - paused at `sign_off` with a sign-off recorded: resume with `Command(resume=...)`, which goes on to pay
   - stopped partway, with a checkpoint: `invoke(None)` carries on from the last saved step
   - started with no checkpoint yet: run from the first message, on the same thread
@@ -205,16 +205,16 @@ Sign-off records who and when and no longer pays. A repeated decision or payment
 
 Replace `create_agent` and the middleware for the claim agent with the claim graph, the checkpointer and `carry_on`.
 
-- [ ] A pytest test checks that the claim agent's tools are exactly `get_claim`, `get_policy`, `get_claim_history`, `search_documents`, `read_section`, `calculate_payout` and `record_decision`
-- [ ] The harness's claim tests pass on the graph: steps recorded for every reply, tool call, tool result and reading; a refusal returned to the model; the 30-call limit; a provider error putting the claim back in the queue; a second failure leaving it for a handler; a clean start for each claim
-- [ ] Stub model, within the limit: `work_claim("CLM-1001")` returns `CLM-1001  approve  $420.00`, and the claim is decided and paid once by the `pay` node, with a step for the payment
-- [ ] Stub model, the pause before a payout over the limit: `CLM-1002  approve  $1,350.00, waiting for sign-off`. The graph's state has `next == ("sign_off",)` and an interrupt with the claim id and payout, and no payment is made
-- [ ] Stub model, a sign-off resuming the claim: after `sign_off_claim`, `resume_claim("CLM-1002")` pays $1,350.00 once, with the handler and the time, and the claim is `decided`. A second `resume_claim` pays nothing more
-- [ ] Stub model, a claim stopped partway: a stub that raises `KeyboardInterrupt` after `get_claim` leaves the claim `in_progress` with attempts 1. `carry_on` with a new graph on the same saver finishes it on the same thread, with attempts still 1, one decision, and the model's first prompt holding the earlier messages
-- [ ] Stub model, a claim that fails with an error starts afresh: the claim goes back in the queue, and its next `work_claim` runs on a new thread with attempts 2 and a first prompt of just the claim message
-- [ ] Stub model, a repeat counting as done: a stopped run whose last step was `record_decision` carries on without a second decision, and the claim is paid once
-- [ ] `grep -rn "ModelCallLimitMiddleware\|RecordSteps" agent` finds them only in the queue agent's middleware, or not at all
-- [ ] `npm run check` passes with `.env` moved out of the way
+- [x] A pytest test checks that the claim agent's tools are exactly `get_claim`, `get_policy`, `get_claim_history`, `search_documents`, `read_section`, `calculate_payout` and `record_decision`
+- [x] The harness's claim tests pass on the graph: steps recorded for every reply, tool call, tool result and reading; a refusal returned to the model; the 30-call limit; a provider error putting the claim back in the queue; a second failure leaving it for a handler; a clean start for each claim
+- [x] Stub model, within the limit: `work_claim("CLM-1001")` returns `CLM-1001  approve  $420.00`, and the claim is decided and paid once by the `pay` node, with a step for the payment
+- [x] Stub model, the pause before a payout over the limit: `CLM-1002  approve  $1,350.00, waiting for sign-off`. The graph's state has `next == ("sign_off",)` and an interrupt with the claim id and payout, and no payment is made
+- [x] Stub model, a sign-off resuming the claim: after `sign_off_claim`, `resume_claim("CLM-1002")` pays $1,350.00 once, with the handler and the time, and the claim is `decided`. A second `resume_claim` pays nothing more
+- [x] Stub model, a claim stopped partway: a stub that raises `KeyboardInterrupt` after `get_claim` leaves the claim `in_progress` with attempts 1. `carry_on` with a new graph on the same saver finishes it on the same thread, with attempts still 1, one decision, and the model's first prompt holding the earlier messages
+- [x] Stub model, a claim that fails with an error starts afresh: the claim goes back in the queue, and its next `work_claim` runs on a new thread with attempts 2 and a first prompt of just the claim message
+- [x] Stub model, a repeat counting as done: a stopped run whose last step was `record_decision` carries on without a second decision, and the claim is paid once
+- [x] `grep -rn "ModelCallLimitMiddleware\|RecordSteps" agent` finds them only in the queue agent's middleware, or not at all
+- [x] `npm run check` passes with `.env` moved out of the way
 
 ## Phase 6: The agent's service, and carrying on
 

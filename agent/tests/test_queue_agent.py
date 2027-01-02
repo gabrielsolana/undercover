@@ -9,7 +9,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 
 from agent import __main__ as cli
 from agent import api, harness
-from agent.tests.stub_model import call, decide, pay, stub
+from agent.tests.stub_model import call, decide, stub
 from agent.tools import RunContext
 
 
@@ -71,7 +71,7 @@ def test_a_whole_run(client, database, caplog):
         done(summary),
     )
     claim_model = stub(
-        *decide("approve", 420.0, pay(420.0)),
+        *decide("approve", 420.0),
         *decide("refer", 0),
         *decide("decline", 0),
     )
@@ -140,7 +140,9 @@ def test_a_claim_that_cant_be_started_leaves_the_cap_alone(client, database):
 def test_each_claim_in_a_run_starts_clean_and_leaves_nothing_behind(database):
     leave_waiting(database, "CLM-1001", "CLM-1003")
     claim_model = stub(*decide("decline", 0), *decide("refer", 0))
-    work_claim = partial(harness.work_claim, agent=harness.claim_agent(claim_model))
+    work_claim = partial(
+        harness.work_claim, agent=harness.claim_agent(claim_model, InMemorySaver())
+    )
     run = RunContext(api.start_run(2)["run_id"], 2, work_claim)
     queue_agent = harness.queue_agent(
         stub(work("CLM-1001"), work("CLM-1003"), done()), 2
@@ -261,15 +263,16 @@ def test_the_harness_reminds_twice_at_most(client, database):
     assert claims(client)["CLM-1001"]["status"] == "waiting"
 
 
-def test_a_claim_left_in_progress_is_put_back(client, database):
+def test_a_claim_left_in_progress_is_carried_on_first(client, database, caplog):
+    caplog.set_level(logging.INFO, logger="agent")
     leave_waiting(database, "CLM-1001")
     client.post("/api/claims/CLM-1001/start", json={"thread_id": "crashed"})
-    harness.run_queue(None, stub(work("CLM-1001"), done()), stub(*decide("refer", 0)))
+    harness.run_queue(None, stub(), stub(*decide("refer", 0)))
 
-    steps = client.get("/api/claims/CLM-1001/steps").json()
-    assert (steps[0]["kind"], steps[0]["content"]) == ("error", harness.STOPPED)
     claim = client.get("/api/claims/CLM-1001").json()
-    assert (claim["status"], claim["attempts"]) == ("decided", 2)
+    assert (claim["status"], claim["attempts"]) == ("decided", 1)
+    assert claim["thread_id"] == "crashed"
+    assert caplog.messages == ["CLM-1001  refer  $0.00", "No claims are waiting"]
 
 
 def test_a_failure_of_the_queue_agent_finishes_the_run(client, database):

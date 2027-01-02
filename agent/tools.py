@@ -77,12 +77,6 @@ def record_decision(
     return json.dumps(api.record_decision(claim_id, decision, payout, section, reason))
 
 
-@tool
-def pay_claim(amount: float, runtime: ToolRuntime[ClaimContext]) -> str:
-    """Pay your approved claim its payout, unless it needs a handler's sign-off."""
-    return json.dumps(api.pay_claim(runtime.context.claim_id, amount))
-
-
 class PayoutLine(BaseModel):
     """One covered item or expense on a claim."""
 
@@ -168,6 +162,5 @@ CLAIM_TOOLS = [
     read_section,
     calculate_payout,
     record_decision,
-    pay_claim,
 ]
 QUEUE_TOOLS = [list_claims, write_todos, work_claim]

@@ -133,16 +133,25 @@ def next_step(state: ClaimState) -> Literal["tools", "check"]:
     return "tools" if isinstance(last, AIMessage) and last.tool_calls else "check"
 
 
+def after_tools(state: ClaimState) -> Literal["agent", "check"]:
+    """Go back to the model, or check the claim once its model calls are used up."""
+    return "agent" if state["model_calls"] < CLAIM_MODEL_CALLS else "check"
+
+
 def check(
     state: ClaimState, runtime: Runtime[ClaimContext]
 ) -> Command[Literal["sign_off", "pay", "__end__"]]:
-    """Go on as the backend says: wait for a sign-off, pay an approval, or end."""
+    """Go on as the backend says: wait for a sign-off, pay an approval, or end.
+    A claim with no decision once the model calls are used up fails."""
     claim = api.get_claim(runtime.context.claim_id)
     if claim["status"] == "waiting_for_sign_off":
         return Command(goto="sign_off")
     decision = claim["decision"]
     if decision and decision["decision"] == "approve" and claim["payment"] is None:
         return Command(goto="pay")
+    calls = state["model_calls"]
+    if decision is None and calls >= CLAIM_MODEL_CALLS:
+        raise ModelCallLimitExceededError(calls, calls, CLAIM_MODEL_CALLS, None)
     return Command(goto="__end__")
 
 
@@ -167,10 +176,7 @@ def claim_agent(llm: BaseChatModel, saver: BaseCheckpointSaver) -> ClaimAgent:
     llm_with_tools = llm.bind_tools(CLAIM_TOOLS)
 
     def agent(state: ClaimState, runtime: Runtime[ClaimContext]) -> dict[str, Any]:
-        """Ask the model for its next step, up to the claim's limit of model calls."""
-        calls = state["model_calls"]
-        if calls >= CLAIM_MODEL_CALLS:
-            raise ModelCallLimitExceededError(calls, calls, CLAIM_MODEL_CALLS, None)
+        """Ask the model for its next step, and count the call."""
         reply = llm_with_tools.invoke([instructions, *state["messages"]])
         record_reply(runtime.context.claim_id, reply)
         return {"messages": [reply], "model_calls": 1}
@@ -186,7 +192,7 @@ def claim_agent(llm: BaseChatModel, saver: BaseCheckpointSaver) -> ClaimAgent:
     graph.add_node("pay", pay)
     graph.add_edge(START, "agent")
     graph.add_conditional_edges("agent", next_step)
-    graph.add_edge("tools", "agent")
+    graph.add_conditional_edges("tools", after_tools)
     graph.add_edge("sign_off", "pay")
     graph.add_edge("pay", END)
     return graph.compile(checkpointer=saver)

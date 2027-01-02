@@ -10,9 +10,11 @@ from backend.main import app
 
 @pytest.fixture(autouse=True)
 def database(tmp_path, monkeypatch):
-    """Give every test its own freshly seeded SQLite database, never Supabase."""
+    """Give every test its own freshly seeded SQLite database, never Supabase,
+    and send nothing to Langfuse."""
     path = tmp_path / "undercover.db"
     monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("LANGFUSE_PUBLIC_KEY", raising=False)
     monkeypatch.setenv("UNDERCOVER_DB", str(path))
     seed()
     return path

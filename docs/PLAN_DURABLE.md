@@ -229,7 +229,7 @@ Add the agent's service, start it with `npm run dev`, carry on stopped claims an
 - [ ] Live: through Langfuse's API, the held claim's session has traces from before and after the sign-off
 - [x] Live: after reseeding, `uv run -m agent CLM-1001` killed after the claim's first steps leaves it `in_progress`. The next `uv run -m agent CLM-1003` first carries on `CLM-1001` on the same thread, with attempts still 1 and one decision
 - [x] `docs/SPEC.md`'s section on working the queue describes sign-offs that the agent picks up and work that carries on after a stop, and its Rules are unchanged. `docs/TECH_STACK.md`, `docs/PROCESS.md` and `docs/STATUS.md` describe the product as it now is
-- [ ] The review of the whole branch against `main` finds nothing that would block it
+- [x] The review of the whole branch against `main` finds nothing that would block it (reviewed from `week2day3-start`, where this build began; its one blocking bug, an approval near the 30-call limit never paid, is fixed)
 - [x] `npm run check` passes with `.env` moved out of the way
 
 Still open on January 2, 2027:

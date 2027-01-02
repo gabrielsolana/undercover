@@ -1,10 +1,12 @@
+import itertools
+
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import func, select
 
 from agent import api, harness
-from agent.tests.stub_model import call, decide, record, stub
+from agent.tests.stub_model import StubModel, call, decide, record, stub
 from backend.database import decisions, engine, payments
 
 
@@ -165,3 +167,38 @@ def test_a_payment_that_fails_is_made_by_the_next_carry_on(client, monkeypatch):
     paid = claim(client, "CLM-1002")
     assert (paid["status"], paid["attempts"]) == ("decided", 1)
     assert count(payments) == 1
+
+
+def calls_on_after(decision):
+    """A model that records a decision, then calls tools until it's stopped."""
+    again = (call("get_claim") for _ in itertools.count())
+    return StubModel(messages=itertools.chain([call("get_claim"), decision], again))
+
+
+def test_an_approval_before_the_call_limit_is_still_paid(client):
+    model = calls_on_after(record("approve", 420.0))
+    agent = harness.claim_agent(model, InMemorySaver())
+    assert harness.work_claim("CLM-1001", agent) == "CLM-1001  approve  $420.00"
+    assert len(model.prompts) == harness.CLAIM_MODEL_CALLS
+    assert claim(client, "CLM-1001")["payment"]["amount"] == 420.0
+
+
+def test_a_held_approval_before_the_call_limit_is_paid_after_the_sign_off(client):
+    saver = InMemorySaver()
+    agent = harness.claim_agent(calls_on_after(record("approve", 1350.0)), saver)
+    harness.work_claim("CLM-1002", agent)
+    assert state_of(agent, client, "CLM-1002").next == ("sign_off",)
+    client.post("/api/claims/CLM-1002/sign-off", json={"handler_id": "HND-01"})
+    resumed = harness.resume_claim("CLM-1002", harness.claim_agent(stub(), saver))
+    assert resumed == "CLM-1002  approve  $1,350.00"
+    assert count(payments) == 1
+
+
+def test_a_decision_on_the_last_model_call_is_recorded_and_paid(client):
+    reads = [call("get_claim") for _ in range(harness.CLAIM_MODEL_CALLS - 1)]
+    model = stub(*reads, record("approve", 420.0))
+    agent = harness.claim_agent(model, InMemorySaver())
+    assert harness.work_claim("CLM-1001", agent) == "CLM-1001  approve  $420.00"
+    assert len(model.prompts) == harness.CLAIM_MODEL_CALLS
+    steps = [s["kind"] for s in client.get("/api/claims/CLM-1001/steps").json()]
+    assert steps.count("tool_call") == steps.count("tool_result")

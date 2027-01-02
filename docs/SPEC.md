@@ -26,6 +26,8 @@ The agent works the queue in runs, organizing its own work:
 - Each claim goes to a fresh helper that works that one claim from a clean start and reports back in a line: the decision and payout, or what went wrong. Every step on a claim is recorded on that claim.
 - For each claim the agent looks up the sections of the policy wording and the claims manual it needs, the way a handler would, rather than being handed whole documents.
 - Problems are put right automatically. One bad claim never stops the run or leaves a claim stuck in progress. A claim that fails before it is decided goes back in the queue to be tried again, and a claim that fails twice is left for a handler. No claim is ever decided or paid twice. Before it finishes, the agent checks that it hasn't missed a waiting claim within its cap.
+- When a handler signs off a payout over the limit, the agent picks the claim up and pays it straight away while it is running, or when it next starts, with who signed off and when on the payment.
+- Work carries on after a stop. A claim the agent was partway through when it stopped is carried on from where it got to the next time the agent starts, without a new attempt, and a run that was stopped is finished by the next run.
 
 ## What the team needs to see
 

@@ -275,6 +275,26 @@ def test_a_claim_left_in_progress_is_carried_on_first(client, database, caplog):
     assert caplog.messages == ["CLM-1001  refer  $0.00", "No claims are waiting"]
 
 
+def test_a_stopped_run_is_finished_by_the_next_run(client, database):
+    leave_waiting(database, "CLM-1001", "CLM-1003")
+    stopped = api.start_run(2)["run_id"]
+    client.post("/api/claims/CLM-1001/start", json={"thread_id": "stopped"})
+    queue = stub(work("CLM-1003"), done())
+    harness.run_queue(None, queue, stub(*decide("refer", 0), *decide("decline", 0)))
+
+    with closing(sqlite3.connect(database)) as db:
+        finished = db.execute(
+            "SELECT status, summary FROM runs WHERE run_id = ?", (stopped,)
+        ).fetchone()
+    assert finished == ("finished", harness.STOPPED_RUN)
+    latest_run = latest(client)
+    assert latest_run["run_id"] != stopped
+    assert latest_run["cap"] == 1
+    carried = client.get("/api/claims/CLM-1001").json()
+    assert (carried["decision"]["decision"], carried["attempts"]) == ("refer", 1)
+    assert claims(client)["CLM-1003"]["decision"] == "decline"
+
+
 def test_a_failure_of_the_queue_agent_finishes_the_run(client, database):
     leave_waiting(database, "CLM-1001")
     queue_model = stub(work("CLM-1001"), RuntimeError("The provider is down"))

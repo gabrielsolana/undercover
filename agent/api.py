@@ -110,6 +110,10 @@ def fail_claim(claim_id: str, reason: str) -> dict[str, Any]:
     return _call("POST", f"/claims/{claim_id}/failure", json={"reason": reason})
 
 
+def get_latest_run() -> dict[str, Any] | None:
+    return _call("GET", "/runs/latest")
+
+
 def start_run(cap: int) -> dict[str, Any]:
     return _call("POST", "/runs", json={"cap": cap})
 

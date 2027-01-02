@@ -210,9 +210,10 @@ def test_command_line_works_one_claim(monkeypatch, capsys):
     monkeypatch.setattr(cli, "model", lambda: "model")
     monkeypatch.setattr(cli, "checkpointer", lambda: "saver")
     monkeypatch.setattr(cli, "claim_agent", lambda llm, saver: f"{llm} on {saver}")
+    monkeypatch.setattr(cli, "carry_on", lambda agent: worked.append(("carry_on",)))
     monkeypatch.setattr(cli, "work_claim", lambda *args: worked.append(args))
     cli.main(["CLM-1001"])
-    assert worked == [("CLM-1001", "model on saver")]
+    assert worked == [("carry_on",), ("CLM-1001", "model on saver")]
 
     def refuse(claim_id, agent):
         raise api.Refused(f"409: Claim {claim_id} is not waiting")

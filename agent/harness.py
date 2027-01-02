@@ -60,6 +60,9 @@ QUEUE_MODEL_CALLS_TO_PLAN = 12
 REMINDERS = 2
 NO_DECISION = "The agent finished without recording a decision"
 NO_SUMMARY = "The run finished without a summary."
+STOPPED_RUN = (
+    "The run stopped before it finished. The next run carried on with its claims."
+)
 
 
 class ClaimState(MessagesState):
@@ -372,10 +375,18 @@ def work_queue(run: RunContext, agent: QueueAgent) -> str:
     return state["messages"][-1].text or NO_SUMMARY
 
 
+def finish_stopped_run() -> None:
+    """Finish the last run if it stopped before it finished."""
+    run = api.get_latest_run()
+    if run and run["status"] == "running":
+        api.finish_run(run["run_id"], STOPPED_RUN)
+
+
 def run_queue(cap: int | None, llm: BaseChatModel, claim_llm: BaseChatModel) -> None:
-    """Carry on any claims left partway, then work the queue up to cap claims."""
+    """Carry on what a stopped run left, then work the queue up to cap claims."""
     agent = claim_agent(claim_llm, checkpointer())
     carry_on(agent)
+    finish_stopped_run()
     count = len(waiting())
     if count == 0:
         log.info("No claims are waiting")

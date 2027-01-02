@@ -220,14 +220,19 @@ Replace `create_agent` and the middleware for the claim agent with the claim gra
 
 Add the agent's service, start it with `npm run dev`, carry on stopped claims and finish stopped runs, then check everything live and update the docs.
 
-- [ ] pytest: `POST /claims/CLM-1002/resume` on the service returns 202, and the background task pays the signed-off claim. `GET /health` returns ok, and every service operation has an `operation_id`, a one-line docstring and no optional inputs
-- [ ] pytest: `run_queue` carries on a claim left in progress and finishes a run left `running` with the stopped-run summary, then starts its own run. `uv run -m agent CLM-1001` also carries on first (tested with stubs)
-- [ ] `npm run dev` starts the backend on 8000, the agent's service on 8002 and the dashboard on 5173, on Windows, and `curl -s localhost:8002/health` returns ok
-- [ ] Live: after reseeding Supabase, `uv run -m agent --cap 5` works five claims, and a claim over the limit is `waiting_for_sign_off`
+- [x] pytest: `POST /claims/CLM-1002/resume` on the service returns 202, and the background task pays the signed-off claim. `GET /health` returns ok, and every service operation has an `operation_id`, a one-line docstring and no optional inputs
+- [x] pytest: `run_queue` carries on a claim left in progress and finishes a run left `running` with the stopped-run summary, then starts its own run. `uv run -m agent CLM-1001` also carries on first (tested with stubs)
+- [x] `npm run dev` starts the backend on 8000, the agent's service on 8002 and the dashboard on 5173, on Windows, and `curl -s localhost:8002/health` returns ok
+- [x] Live: after reseeding Supabase, `uv run -m agent --cap 5` works five claims, and a claim over the limit is `waiting_for_sign_off`
 - [ ] Live: signed off on the dashboard through the Playwright MCP server, that claim shows as paid within five seconds, with the handler and the time
 - [ ] Live: during the run, the Supabase MCP server shows no more than 12 connections in `pg_stat_activity` whose user is postgres
 - [ ] Live: through Langfuse's API, the held claim's session has traces from before and after the sign-off
-- [ ] Live: after reseeding, `uv run -m agent CLM-1001` killed after the claim's first steps leaves it `in_progress`. The next `uv run -m agent CLM-1003` first carries on `CLM-1001` on the same thread, with attempts still 1 and one decision
-- [ ] `docs/SPEC.md`'s section on working the queue describes sign-offs that the agent picks up and work that carries on after a stop, and its Rules are unchanged. `docs/TECH_STACK.md`, `docs/PROCESS.md` and `docs/STATUS.md` describe the product as it now is
+- [x] Live: after reseeding, `uv run -m agent CLM-1001` killed after the claim's first steps leaves it `in_progress`. The next `uv run -m agent CLM-1003` first carries on `CLM-1001` on the same thread, with attempts still 1 and one decision
+- [x] `docs/SPEC.md`'s section on working the queue describes sign-offs that the agent picks up and work that carries on after a stop, and its Rules are unchanged. `docs/TECH_STACK.md`, `docs/PROCESS.md` and `docs/STATUS.md` describe the product as it now is
 - [ ] The review of the whole branch against `main` finds nothing that would block it
-- [ ] `npm run check` passes with `.env` moved out of the way
+- [x] `npm run check` passes with `.env` moved out of the way
+
+Still open on January 2, 2027:
+- The sign-off showed as paid 5.1 seconds after it on CLM-1011 and 3.0 seconds on CLM-1008. The service paid each about two seconds after the sign-off, and the dashboard's two-second refresh adds up to two more. The sign-off was made in a headless Playwright script, as no Playwright MCP server is set up.
+- The connections were checked with a read-only query of `pg_stat_activity` during the run: at most 8 for the postgres user. The Supabase MCP server waits for its sign-in.
+- The Langfuse check waits for working keys: the current ones are refused with 401.

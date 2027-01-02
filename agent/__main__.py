@@ -7,7 +7,14 @@ import sys
 from dotenv import load_dotenv
 
 from agent import api
-from agent.harness import checkpointer, claim_agent, model, run_queue, work_claim
+from agent.harness import (
+    carry_on,
+    checkpointer,
+    claim_agent,
+    model,
+    run_queue,
+    work_claim,
+)
 
 
 def positive(text: str) -> int:
@@ -30,8 +37,10 @@ def main(args: list[str]) -> None:
     if not options.claim_id:
         run_queue(options.cap, model(), model())
         return
+    agent = claim_agent(model(), checkpointer())
+    carry_on(agent)
     try:
-        work_claim(options.claim_id, claim_agent(model(), checkpointer()))
+        work_claim(options.claim_id, agent)
     except api.Refused as refusal:
         parser.exit(1, f"{options.claim_id}  not started: {refusal}\n")
 

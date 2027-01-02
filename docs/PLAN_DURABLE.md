@@ -175,15 +175,16 @@ Trace every claim the claim agent works, in one Langfuse session named after the
 
 Move the backend to SQLAlchemy Core, with Supabase when `DATABASE_URL` is set and SQLite otherwise.
 
-- [ ] `uv add sqlalchemy` puts it in the project's dependencies, and `backend/database.py` defines every table with SQLAlchemy Core. `grep -rn "sqlite3" backend` finds nothing outside the tests
-- [ ] Every existing backend and agent test passes on SQLite, with `DATABASE_URL` removed from the tests' environment
-- [ ] A pytest test checks that `get_latest_run` returns the second of two runs started in the same second
-- [ ] A pytest test checks the engine settings for a Postgres address: the `postgresql+psycopg` driver, `search_path=undercover`, and a pool of at most 4 connections. It connects to nothing
-- [ ] `uv run --env-file .env -m backend.seed` on Supabase prints "Seeded 25 claims, 50 policies, 49 customers and 3 handlers", and running it a second time prints the same
-- [ ] Through the Supabase MCP server, the `undercover` schema holds `settings`, `documents`, `handlers`, `customers`, `policies`, `claims`, `decisions`, `payments`, `steps`, `runs` and `todos`, with 25 rows in `claims`, and `public` holds none of them
-- [ ] With `npm run dev` on Supabase, the API calls of the harness's Phase 2 walk-through give the same results: start and fail `CLM-1004` twice, start, write the to-do list for and finish a run. The queue, a claim and the instructions pages load in the browser
+- [x] `uv add sqlalchemy` puts it in the project's dependencies, and `backend/database.py` defines every table with SQLAlchemy Core. `grep -rn "sqlite3" backend` finds nothing outside the tests
+- [x] Every existing backend and agent test passes on SQLite, with `DATABASE_URL` removed from the tests' environment
+- [x] A pytest test checks that `get_latest_run` returns the second of two runs started in the same second
+- [x] A pytest test checks that a change is committed before the response is sent, read from a second connection as the response starts. The review found the commit came after it
+- [x] A pytest test checks the engine settings for a Postgres address: the `postgresql+psycopg` driver, `search_path=undercover`, and a pool of at most 4 connections. It connects to nothing
+- [x] `uv run --env-file .env -m backend.seed` on Supabase prints "Seeded 25 claims, 50 policies, 49 customers and 3 handlers", and running it a second time prints the same
+- [ ] Through the Supabase MCP server, the `undercover` schema holds `settings`, `documents`, `handlers`, `customers`, `policies`, `claims`, `decisions`, `payments`, `steps`, `runs` and `todos`, with 25 rows in `claims`, and `public` holds none of them. Checked with a read-only query over our own connection instead, with the same result; the MCP server needs you to sign in first. The schema also holds tables from earlier work, `attempts`, `work_items` and LangGraph's checkpoint tables, which reseeding leaves alone
+- [x] With `npm run dev` on Supabase, the API calls of the harness's Phase 2 walk-through give the same results: start and fail `CLM-1004` twice, start, write the to-do list for and finish a run. The queue, a claim and the instructions pages load in the browser
 - [ ] The Supabase MCP server's security advisors report nothing new about the `undercover` schema
-- [ ] `npm run check` passes with `.env` moved out of the way
+- [x] `npm run check` passes with `.env` moved out of the way
 
 ## Phase 4: Sign-offs and repeats in the backend
 

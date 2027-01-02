@@ -1,16 +1,16 @@
 # Status
 
-The claims pilot in `docs/PLAN.md` and the harness in `docs/PLAN_HARNESS.md` are built: all six phases of each are done. The durable state work in `docs/PLAN_DURABLE.md` is under way: Phase 1, the payout rules in the backend, is done. Phase 2, tracing in Langfuse, is built, but its live check waits for working Langfuse keys in `.env`: the current ones are refused with 401.
+The claims pilot in `docs/PLAN.md` and the harness in `docs/PLAN_HARNESS.md` are built: all six phases of each are done. The durable state work in `docs/PLAN_DURABLE.md` is under way: Phase 1, the payout rules in the backend, is done. Phase 2, tracing in Langfuse, is built, but its live check waits for working Langfuse keys in `.env`: the current ones are refused with 401. Phase 3, the records on Supabase, is done, apart from two checks that need the Supabase MCP server.
 
 ## Running it
 
 - `npm run dev` starts the backend on port 8000 and the dashboard on http://localhost:5173.
-- `uv run -m backend.seed` rebuilds the database from `data/`, putting every claim back in the queue.
+- `uv run -m backend.seed` rebuilds the local SQLite database from `data/`, putting every claim back in the queue. `uv run --env-file .env -m backend.seed` does the same on Supabase. Reseed an old `undercover.db` once after this change, as its tables have changed.
 - `uv run -m agent` works the whole queue with the queue agent. `uv run -m agent --cap 5` works at most five claims and leaves the rest waiting. `uv run -m agent CLM-1001` works one claim with the claim agent alone. Each prints a report line per claim, and a queue run ends with its summary. All use the real model through OpenRouter.
 
 ## Built
 
-- `backend/`: SQLite database seeded from `data/` (never `data/evals/`), at `undercover.db` or the path in `UNDERCOVER_DB`, created on startup when missing. A test checks that every operation follows the API rules.
+- `backend/`: SQLAlchemy Core tables in `backend/database.py`, seeded from `data/` (never `data/evals/`). With `DATABASE_URL` set, they live on Supabase in the `undercover` schema, set by `search_path`, with at most 4 connections; otherwise in SQLite at `undercover.db` or the path in `UNDERCOVER_DB`. The tests always use SQLite. The tables are created on startup when missing, and each request commits before its response is sent. A test checks that every operation follows the API rules.
   - Read operations: `health`, `list_claims`, `get_claim`, `get_policy`, `get_claim_history`, `list_handlers`, `list_steps`, `get_instructions`, `search_documents`, `read_section`, `get_latest_run`, and `calculate_payout`, which works out a claim's payout with UnderCover's payout rules in `backend/payouts.py` and changes nothing.
   - Workflow operations: `start_claim`, `record_step`, `record_decision`, `pay_claim`, `sign_off_claim`, `fail_claim`, `start_run`, `write_todos`, `finish_run`.
   - Claims: a claim moves from waiting to in progress to decided, or to waiting for sign-off when an approval pays over the limit in `company.json`. `pay_claim` refuses such a payout with a 403 until a handler signs off, and signing off pays it. Each start counts as an attempt. `fail_claim` records the reason as an `error` step and puts the claim back to waiting, or after its second attempt leaves it `left_for_handler`.

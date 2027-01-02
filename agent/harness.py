@@ -7,7 +7,7 @@ import os
 import uuid
 from collections.abc import Callable
 from functools import partial
-from typing import Annotated, Any, Literal, cast
+from typing import Annotated, Any, cast
 
 from langchain.agents import create_agent
 from langchain.agents.middleware import (
@@ -63,6 +63,11 @@ NO_SUMMARY = "The run finished without a summary."
 STOPPED_RUN = (
     "The run stopped before it finished. The next run carried on with its claims."
 )
+AGENT = "agent"
+TOOLS = "tools"
+CHECK = "check"
+SIGN_OFF = "sign_off"
+PAY = "pay"
 
 
 class ClaimState(MessagesState):
@@ -89,18 +94,13 @@ def model() -> ChatOpenAI:
     )
 
 
-def refused(error: Exception) -> str:
+def refusal(error: Exception) -> str:
     """Show the model why the backend or a tool refused; raise any other error."""
     if isinstance(error, api.Refused):
         return f"Refused with status {error}"
     if isinstance(error, ToolException):
         return f"Refused: {error}"
     raise error
-
-
-def refusal(error: Exception, request: ToolCallRequest) -> str | None:
-    """Show the queue agent a refusal; let any other error stop it."""
-    return refused(error) if isinstance(error, api.Refused | ToolException) else None
 
 
 def record_reply(claim_id: str, message: BaseMessage) -> None:
@@ -127,32 +127,35 @@ def record_result(
     return result
 
 
-def next_step(state: ClaimState) -> Literal["tools", "check"]:
+def next_step(state: ClaimState) -> str:
     """Run the tools the model called, or check the claim once it calls none."""
     last = state["messages"][-1]
-    return "tools" if isinstance(last, AIMessage) and last.tool_calls else "check"
+    return TOOLS if isinstance(last, AIMessage) and last.tool_calls else CHECK
 
 
-def after_tools(state: ClaimState) -> Literal["agent", "check"]:
+def calls_left(state: ClaimState) -> bool:
+    """Whether the claim agent may still call the model: the one place for its limit."""
+    return state["model_calls"] < CLAIM_MODEL_CALLS
+
+
+def after_tools(state: ClaimState) -> str:
     """Go back to the model, or check the claim once its model calls are used up."""
-    return "agent" if state["model_calls"] < CLAIM_MODEL_CALLS else "check"
+    return AGENT if calls_left(state) else CHECK
 
 
-def check(
-    state: ClaimState, runtime: Runtime[ClaimContext]
-) -> Command[Literal["sign_off", "pay", "__end__"]]:
+def check(state: ClaimState, runtime: Runtime[ClaimContext]) -> Command[str]:
     """Go on as the backend says: wait for a sign-off, pay an approval, or end.
     A claim with no decision once the model calls are used up fails."""
     claim = api.get_claim(runtime.context.claim_id)
-    if claim["status"] == "waiting_for_sign_off":
-        return Command(goto="sign_off")
+    if claim["status"] == api.Status.WAITING_FOR_SIGN_OFF:
+        return Command(goto=SIGN_OFF)
     decision = claim["decision"]
-    if decision and decision["decision"] == "approve" and claim["payment"] is None:
-        return Command(goto="pay")
-    calls = state["model_calls"]
-    if decision is None and calls >= CLAIM_MODEL_CALLS:
+    if decision and decision["decision"] == api.APPROVE and claim["payment"] is None:
+        return Command(goto=PAY)
+    if decision is None and not calls_left(state):
+        calls = state["model_calls"]
         raise ModelCallLimitExceededError(calls, calls, CLAIM_MODEL_CALLS, None)
-    return Command(goto="__end__")
+    return Command(goto=END)
 
 
 def sign_off(state: ClaimState, runtime: Runtime[ClaimContext]) -> None:
@@ -182,19 +185,19 @@ def claim_agent(llm: BaseChatModel, saver: BaseCheckpointSaver) -> ClaimAgent:
         return {"messages": [reply], "model_calls": 1}
 
     tools = ToolNode(
-        CLAIM_TOOLS, handle_tool_errors=refused, wrap_tool_call=record_result
+        CLAIM_TOOLS, handle_tool_errors=refusal, wrap_tool_call=record_result
     )
     graph = StateGraph(ClaimState, context_schema=ClaimContext)
-    graph.add_node("agent", agent)
-    graph.add_node("tools", tools)
-    graph.add_node("check", check)
-    graph.add_node("sign_off", sign_off)
-    graph.add_node("pay", pay)
-    graph.add_edge(START, "agent")
-    graph.add_conditional_edges("agent", next_step)
-    graph.add_conditional_edges("tools", after_tools)
-    graph.add_edge("sign_off", "pay")
-    graph.add_edge("pay", END)
+    graph.add_node(AGENT, agent)
+    graph.add_node(TOOLS, tools)
+    graph.add_node(CHECK, check, destinations=(SIGN_OFF, PAY, END))
+    graph.add_node(SIGN_OFF, sign_off)
+    graph.add_node(PAY, pay)
+    graph.add_edge(START, AGENT)
+    graph.add_conditional_edges(AGENT, next_step, [TOOLS, CHECK])
+    graph.add_conditional_edges(TOOLS, after_tools, [AGENT, CHECK])
+    graph.add_edge(SIGN_OFF, PAY)
+    graph.add_edge(PAY, END)
     return graph.compile(checkpointer=saver)
 
 
@@ -235,14 +238,14 @@ def describe(error: Exception) -> str:
 def report(claim: dict[str, Any], reason: str) -> str:
     """Say in one line how a claim ended: its decision and payout, or why it failed."""
     claim_id, status, decision = claim["claim_id"], claim["status"], claim["decision"]
-    if status == "waiting":
+    if status == api.Status.WAITING:
         return f"{claim_id}  failed: {reason}, back in the queue"
-    if status == "left_for_handler":
+    if status == api.Status.LEFT_FOR_HANDLER:
         return f"{claim_id}  failed: {reason}, left for a handler"
     line = f"{claim_id}  {decision['decision']}  ${decision['payout']:,.2f}"
-    if status == "waiting_for_sign_off":
+    if status == api.Status.WAITING_FOR_SIGN_OFF:
         return f"{line}, waiting for sign-off"
-    if decision["decision"] == "approve" and claim["payment"] is None:
+    if decision["decision"] == api.APPROVE and claim["payment"] is None:
         return f"{line}, not paid: {reason}"
     return line
 
@@ -276,7 +279,7 @@ def carry(claim_id: str, thread_id: str, agent: ClaimAgent, command: ClaimInput)
     except Exception as error:  # a claim that fails must not stop the run
         reason = describe(error)
     claim = api.get_claim(claim_id)
-    if claim["status"] == "in_progress" and claim["decision"] is None:
+    if claim["status"] == api.Status.IN_PROGRESS and claim["decision"] is None:
         claim = api.fail_claim(claim_id, reason)
     line = report(claim, reason)
     log.info(line)
@@ -292,12 +295,12 @@ def work_claim(claim_id: str, agent: ClaimAgent) -> str:
 
 def unfinished(claim: dict[str, Any]) -> bool:
     """Whether a claim was left partway: in progress, or approved and not yet paid."""
-    if claim["status"] == "in_progress":
+    if claim["status"] == api.Status.IN_PROGRESS:
         return True
     decision = claim["decision"]
     return (
-        claim["status"] == "decided"
-        and decision["decision"] == "approve"
+        claim["status"] == api.Status.DECIDED
+        and decision["decision"] == api.APPROVE
         and claim["payment"] is None
     )
 
@@ -323,7 +326,7 @@ def carry_on(agent: ClaimAgent) -> list[str]:
     ids = [
         claim["claim_id"]
         for claim in api.list_claims()
-        if claim["status"] == "in_progress" or claim["decision"] == "approve"
+        if claim["status"] == api.Status.IN_PROGRESS or claim["decision"] == api.APPROVE
     ]
     left = [claim_id for claim_id in ids if unfinished(api.get_claim(claim_id))]
     return [resume_claim(claim_id, agent) for claim_id in left]
@@ -332,7 +335,9 @@ def carry_on(agent: ClaimAgent) -> list[str]:
 def waiting() -> list[str]:
     """Return the ids of the claims waiting in the queue, oldest submitted first."""
     claims = sorted(api.list_claims(), key=lambda claim: claim["submitted_on"])
-    return [claim["claim_id"] for claim in claims if claim["status"] == "waiting"]
+    return [
+        claim["claim_id"] for claim in claims if claim["status"] == api.Status.WAITING
+    ]
 
 
 def missed(run: RunContext) -> list[str]:
@@ -348,7 +353,7 @@ def queue_agent(llm: BaseChatModel, cap: int) -> QueueAgent:
     calls = QUEUE_MODEL_CALLS_PER_CLAIM * cap + QUEUE_MODEL_CALLS_TO_PLAN
     middleware: list[AgentMiddleware[Any, Any]] = [
         ModelCallLimitMiddleware(run_limit=calls, exit_behavior="error"),
-        ToolErrorMiddleware(refusal),
+        ToolErrorMiddleware(lambda error, _: refusal(error)),
     ]
     return create_agent(
         llm,
@@ -384,7 +389,7 @@ def work_queue(run: RunContext, agent: QueueAgent) -> str:
 def finish_stopped_run() -> None:
     """Finish the last run if it stopped before it finished."""
     run = api.get_latest_run()
-    if run and run["status"] == "running":
+    if run and run["status"] == api.RUN_RUNNING:
         api.finish_run(run["run_id"], STOPPED_RUN)
 
 

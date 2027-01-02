@@ -1,6 +1,7 @@
 """The UnderCover backend's API: one function for each operation the agent uses."""
 
 import os
+from enum import StrEnum
 from typing import Any, Literal, TypedDict
 
 import httpx
@@ -8,6 +9,20 @@ import httpx
 BACKEND_URL = os.getenv("UNDERCOVER_API", "http://127.0.0.1:8000")
 
 backend = httpx.Client(base_url=f"{BACKEND_URL}/api", timeout=30)
+
+
+class Status(StrEnum):
+    """A claim's status, as the backend records it."""
+
+    WAITING = "waiting"
+    IN_PROGRESS = "in_progress"
+    WAITING_FOR_SIGN_OFF = "waiting_for_sign_off"
+    DECIDED = "decided"
+    LEFT_FOR_HANDLER = "left_for_handler"
+
+
+APPROVE = "approve"
+RUN_RUNNING = "running"
 
 DecisionKind = Literal["approve", "decline", "refer"]
 DocumentName = Literal["policy_wording", "claims_manual"]

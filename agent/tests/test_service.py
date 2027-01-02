@@ -1,3 +1,5 @@
+from contextlib import contextmanager
+
 from fastapi.testclient import TestClient
 from langgraph.checkpoint.memory import InMemorySaver
 from sqlalchemy import func, select
@@ -8,11 +10,15 @@ from backend.database import engine, payments
 from backend.tests.api_rules import check_api_rules
 
 
+@contextmanager
 def the_service(monkeypatch, saver, llm=stub):
-    """The agent's service, on a stub model and the given saver."""
+    """The agent's service, on a stub model and the given saver, once it has
+    carried on at startup, so its thread never outlives the test."""
     monkeypatch.setattr(service, "model", llm)
     monkeypatch.setattr(service, "checkpointer", lambda: saver)
-    return TestClient(service.app)
+    with TestClient(service.app) as agent_service:
+        service.app.state.carrying.join()
+        yield agent_service
 
 
 def test_a_resume_pays_the_signed_off_claim(client, monkeypatch):
@@ -20,7 +26,6 @@ def test_a_resume_pays_the_signed_off_claim(client, monkeypatch):
     agent = harness.claim_agent(stub(*decide("approve", 1350.0)), saver)
     harness.work_claim("CLM-1002", agent)
     with the_service(monkeypatch, saver) as agent_service:
-        service.app.state.carrying.join()
         client.post("/api/claims/CLM-1002/sign-off", json={"handler_id": "HND-01"})
         response = agent_service.post("/claims/CLM-1002/resume")
     assert response.status_code == 202
@@ -39,7 +44,7 @@ def refers():
 def test_the_service_carries_on_when_it_starts(client, monkeypatch):
     client.post("/api/claims/CLM-1001/start", json={"thread_id": "stopped"})
     with the_service(monkeypatch, InMemorySaver(), refers):
-        service.app.state.carrying.join()
+        pass
     claim = client.get("/api/claims/CLM-1001").json()
     assert (claim["status"], claim["attempts"]) == ("decided", 1)
 

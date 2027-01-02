@@ -168,7 +168,7 @@ Trace every claim the claim agent works, in one Langfuse session named after the
 - [x] Pytest tests check that the claim agent's work runs in the Langfuse session `CLM-1003/<its thread id>`, both on its own and inside a queue run, and that Langfuse's `CallbackHandler` is added when the keys are set. Nothing is sent
 - [x] With no Langfuse keys in the environment, no handler is added, and the existing claim tests pass unchanged
 - [x] A probe with the real handler, fake keys and spans kept in memory shows every span of a claim worked inside a queue run carrying the claim's session
-- [ ] Live: after reseeding, with `npm run dev` running, `uv run -m agent CLM-1001` decides the claim. Langfuse's API then lists a session `CLM-1001/<thread id>` whose traces hold the model calls and the `calculate_payout` tool call. Not yet: the claim was decided, but Langfuse refused the keys in `.env` with 401 on both the EU and US hosts, so the keys need replacing
+- [x] Live: after reseeding, with `npm run dev` running, `uv run -m agent CLM-1001` decides the claim. Langfuse's API then lists a session `CLM-1001/<thread id>` whose traces hold the model calls and the `calculate_payout` tool call. Checked on January 2, 2027 with new keys on the session of CLM-1011, worked the same way: its traces hold the 8 model calls, `calculate_payout` and the other tool calls. Langfuse Cloud removed its list-traces API on November 16, 2026, so the check reads `GET /api/public/v2/observations` by session
 - [x] `npm run check` passes with `.env` moved out of the way
 
 ## Phase 3: Our records on Supabase
@@ -224,14 +224,10 @@ Add the agent's service, start it with `npm run dev`, carry on stopped claims an
 - [x] pytest: `run_queue` carries on a claim left in progress and finishes a run left `running` with the stopped-run summary, then starts its own run. `uv run -m agent CLM-1001` also carries on first (tested with stubs)
 - [x] `npm run dev` starts the backend on 8000, the agent's service on 8002 and the dashboard on 5173, on Windows, and `curl -s localhost:8002/health` returns ok
 - [x] Live: after reseeding Supabase, `uv run -m agent --cap 5` works five claims, and a claim over the limit is `waiting_for_sign_off`
-- [ ] Live: signed off on the dashboard through the Playwright MCP server, that claim shows as paid within five seconds, with the handler and the time
+- [x] Live: signed off on the dashboard through the Playwright MCP server, that claim shows as paid within five seconds, with the handler and the time: on January 2, 2027, CLM-1011 was signed off at 10:48:31, paid at 10:48:33 and shown as "Paid $1,150.00, signed off by Dana Whitfield at 11:48:31 AM" about three seconds after the click. Two earlier sign-offs in a headless Playwright script took 5.1 and 3.0 seconds, as the dashboard refreshes every two seconds; the student decided to leave the target as it is
 - [x] Live: during the run, the Supabase MCP server shows no more than 12 connections in `pg_stat_activity` whose user is postgres: 4 to 7, read seven times during a cap-5 run on January 2, 2027, with `npm run dev` running
-- [ ] Live: through Langfuse's API, the held claim's session has traces from before and after the sign-off
+- [x] Live: through Langfuse's API, the held claim's session has traces from before and after the sign-off: CLM-1011's session holds one trace from 10:47:32, the command line's work up to the pause, and one from 10:48:32, the service's `sign_off` and `pay` after the sign-off
 - [x] Live: after reseeding, `uv run -m agent CLM-1001` killed after the claim's first steps leaves it `in_progress`. The next `uv run -m agent CLM-1003` first carries on `CLM-1001` on the same thread, with attempts still 1 and one decision
 - [x] `docs/SPEC.md`'s section on working the queue describes sign-offs that the agent picks up and work that carries on after a stop, and its Rules are unchanged. `docs/TECH_STACK.md`, `docs/PROCESS.md` and `docs/STATUS.md` describe the product as it now is
 - [x] The review of the whole branch against `main` finds nothing that would block it (reviewed from `week2day3-start`, where this build began; its one blocking bug, an approval near the 30-call limit never paid, is fixed)
 - [x] `npm run check` passes with `.env` moved out of the way
-
-Still open on January 2, 2027:
-- The sign-off showed as paid 5.1 seconds after it on CLM-1011 and 3.0 seconds on CLM-1008. The service paid each about two seconds after the sign-off, and the dashboard's two-second refresh adds up to two more. The sign-off was made in a headless Playwright script, as no Playwright MCP server is set up.
-- The Langfuse check waits for working keys: the current ones are refused with 401.

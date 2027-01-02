@@ -105,7 +105,7 @@ The agent has four parts, with the graph's nodes in place of the middleware:
   - `work_claim(claim_id, agent)` starts a new attempt on a new thread and invokes the graph. `carry_on(agent)` picks up claims that are in progress, and `resume_claim(claim_id, agent)` picks up one claim.
   - The queue agent stays on `create_agent` with its middleware and its `InMemorySaver`.
   - `run_queue` calls `carry_on` and finishes a stopped run before it starts its own.
-  - Every claim-graph invoke gets Langfuse's `CallbackHandler` and the metadata `langfuse_session_id = "{claim_id}/{thread_id}"`, so the work before and after a pause lands in one session. With no Langfuse keys in the environment, as in the tests, no handler is added.
+  - Every claim-graph invoke gets Langfuse's `CallbackHandler` and runs inside Langfuse's `propagate_attributes(session_id="{claim_id}/{thread_id}")`, so the work before and after a pause lands in one session. The metadata key `langfuse_session_id` isn't enough: Langfuse reads it only on a root run, and a claim worked inside a queue run isn't one. With no Langfuse keys in the environment, as in the tests, no handler is added.
 - **`service.py`**: a small FastAPI app, the agent's entry point in the cloud.
   - `POST /claims/{claim_id}/resume` (`operation_id="resume_claim"`) answers 202 and resumes the claim in a background task.
   - `GET /health` (`operation_id="health"`).
@@ -165,10 +165,11 @@ Move the payout rules into `backend/payouts.py`, add `calculate_payout` to the A
 
 Trace every claim the claim agent works, in one Langfuse session named after the claim and its thread.
 
-- [ ] A pytest test with Langfuse keys set in the environment checks that the claim agent is invoked with a Langfuse `CallbackHandler` and the metadata `langfuse_session_id` of `CLM-1001/<its thread id>`. The handler is replaced in the test, so nothing is sent
-- [ ] With no Langfuse keys in the environment, no handler is added, and the existing claim tests pass unchanged
-- [ ] Live: after reseeding, with `npm run dev` running, `uv run -m agent CLM-1001` decides the claim. Langfuse's API then lists a session `CLM-1001/<thread id>` whose traces hold the model calls and the `calculate_payout` tool call
-- [ ] `npm run check` passes with `.env` moved out of the way
+- [x] Pytest tests check that the claim agent's work runs in the Langfuse session `CLM-1003/<its thread id>`, both on its own and inside a queue run, and that Langfuse's `CallbackHandler` is added when the keys are set. Nothing is sent
+- [x] With no Langfuse keys in the environment, no handler is added, and the existing claim tests pass unchanged
+- [x] A probe with the real handler, fake keys and spans kept in memory shows every span of a claim worked inside a queue run carrying the claim's session
+- [ ] Live: after reseeding, with `npm run dev` running, `uv run -m agent CLM-1001` decides the claim. Langfuse's API then lists a session `CLM-1001/<thread id>` whose traces hold the model calls and the `calculate_payout` tool call. Not yet: the claim was decided, but Langfuse refused the keys in `.env` with 401 on both the EU and US hosts, so the keys need replacing
+- [x] `npm run check` passes with `.env` moved out of the way
 
 ## Phase 3: Our records on Supabase
 

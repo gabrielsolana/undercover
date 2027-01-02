@@ -21,6 +21,8 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_openai import ChatOpenAI
+from langfuse import propagate_attributes
+from langfuse.langchain import CallbackHandler
 from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
@@ -126,6 +128,13 @@ def report(claim: dict[str, Any], reason: str) -> str:
     return line
 
 
+def tracing() -> RunnableConfig:
+    """Send the agent's work to Langfuse when LANGFUSE_PUBLIC_KEY is set."""
+    if not os.getenv("LANGFUSE_PUBLIC_KEY"):
+        return {}
+    return {"callbacks": [CallbackHandler()]}
+
+
 def claim_agent(llm: BaseChatModel) -> ClaimAgent:
     """Build the claim agent, which works one claim from a clean start each time."""
     middleware: list[AgentMiddleware[Any, Any]] = [
@@ -145,10 +154,15 @@ def claim_agent(llm: BaseChatModel) -> ClaimAgent:
 
 def work_claim(claim_id: str, agent: ClaimAgent) -> str:
     """Work one claim from a clean start, as a new attempt, and report how it ended."""
-    api.start_claim(claim_id, str(uuid.uuid4()))
+    thread_id = str(uuid.uuid4())
+    api.start_claim(claim_id, thread_id)
     reason = NO_DECISION
     try:
-        agent.invoke(ask(f"Claim {claim_id}"), context=ClaimContext(claim_id))
+        # Sets the session on every span, even inside a queue run.
+        with propagate_attributes(session_id=f"{claim_id}/{thread_id}"):
+            agent.invoke(
+                ask(f"Claim {claim_id}"), tracing(), context=ClaimContext(claim_id)
+            )
     except Exception as error:  # a claim that fails must not stop the run
         reason = describe(error)
     claim = api.get_claim(claim_id)

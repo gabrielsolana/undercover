@@ -181,9 +181,9 @@ Move the backend to SQLAlchemy Core, with Supabase when `DATABASE_URL` is set an
 - [x] A pytest test checks that a change is committed before the response is sent, read from a second connection as the response starts. The review found the commit came after it
 - [x] A pytest test checks the engine settings for a Postgres address: the `postgresql+psycopg` driver, `search_path=undercover`, and a pool of at most 4 connections. It connects to nothing
 - [x] `uv run --env-file .env -m backend.seed` on Supabase prints "Seeded 25 claims, 50 policies, 49 customers and 3 handlers", and running it a second time prints the same
-- [ ] Through the Supabase MCP server, the `undercover` schema holds `settings`, `documents`, `handlers`, `customers`, `policies`, `claims`, `decisions`, `payments`, `steps`, `runs` and `todos`, with 25 rows in `claims`, and `public` holds none of them. Checked with a read-only query over our own connection instead, with the same result; the MCP server needs you to sign in first. The schema also holds tables from earlier work, `attempts`, `work_items` and LangGraph's checkpoint tables, which reseeding leaves alone
+- [x] Through the Supabase MCP server, the `undercover` schema holds `settings`, `documents`, `handlers`, `customers`, `policies`, `claims`, `decisions`, `payments`, `steps`, `runs` and `todos`, with 25 rows in `claims`, and `public` holds none of them. Checked through the MCP server on January 2, 2027, after reseeding. The schema also holds tables from earlier work, `attempts`, `work_items` and LangGraph's checkpoint tables, which reseeding leaves alone
 - [x] With `npm run dev` on Supabase, the API calls of the harness's Phase 2 walk-through give the same results: start and fail `CLM-1004` twice, start, write the to-do list for and finish a run. The queue, a claim and the instructions pages load in the browser
-- [ ] The Supabase MCP server's security advisors report nothing new about the `undercover` schema
+- [x] The Supabase MCP server's security advisors report nothing new about the `undercover` schema: they report nothing at all. Listing the tables raises a warning that Row Level Security is off on all of them, but `anon` and `authenticated` have no use of the `undercover` schema and no grant on any of its tables, so the Data API can't reach them
 - [x] `npm run check` passes with `.env` moved out of the way
 
 ## Phase 4: Sign-offs and repeats in the backend
@@ -225,7 +225,7 @@ Add the agent's service, start it with `npm run dev`, carry on stopped claims an
 - [x] `npm run dev` starts the backend on 8000, the agent's service on 8002 and the dashboard on 5173, on Windows, and `curl -s localhost:8002/health` returns ok
 - [x] Live: after reseeding Supabase, `uv run -m agent --cap 5` works five claims, and a claim over the limit is `waiting_for_sign_off`
 - [ ] Live: signed off on the dashboard through the Playwright MCP server, that claim shows as paid within five seconds, with the handler and the time
-- [ ] Live: during the run, the Supabase MCP server shows no more than 12 connections in `pg_stat_activity` whose user is postgres
+- [x] Live: during the run, the Supabase MCP server shows no more than 12 connections in `pg_stat_activity` whose user is postgres: 4 to 7, read seven times during a cap-5 run on January 2, 2027, with `npm run dev` running
 - [ ] Live: through Langfuse's API, the held claim's session has traces from before and after the sign-off
 - [x] Live: after reseeding, `uv run -m agent CLM-1001` killed after the claim's first steps leaves it `in_progress`. The next `uv run -m agent CLM-1003` first carries on `CLM-1001` on the same thread, with attempts still 1 and one decision
 - [x] `docs/SPEC.md`'s section on working the queue describes sign-offs that the agent picks up and work that carries on after a stop, and its Rules are unchanged. `docs/TECH_STACK.md`, `docs/PROCESS.md` and `docs/STATUS.md` describe the product as it now is
@@ -234,5 +234,4 @@ Add the agent's service, start it with `npm run dev`, carry on stopped claims an
 
 Still open on January 2, 2027:
 - The sign-off showed as paid 5.1 seconds after it on CLM-1011 and 3.0 seconds on CLM-1008. The service paid each about two seconds after the sign-off, and the dashboard's two-second refresh adds up to two more. The sign-off was made in a headless Playwright script, as no Playwright MCP server is set up.
-- The connections were checked with a read-only query of `pg_stat_activity` during the run: at most 8 for the postgres user. The Supabase MCP server waits for its sign-in.
 - The Langfuse check waits for working keys: the current ones are refused with 401.

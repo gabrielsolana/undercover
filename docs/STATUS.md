@@ -1,6 +1,6 @@
 # Status
 
-The claims pilot in `docs/PLAN.md`, the harness in `docs/PLAN_HARNESS.md` and the durable state work in `docs/PLAN_DURABLE.md` are built: all six phases of each. A few live checks in `docs/PLAN_DURABLE.md` are still open: the Langfuse checks wait for working keys in `.env` (the current ones are refused with 401), the Supabase MCP checks wait for its sign-in (a read-only SQL check stood in), and the sign-off showed as paid in 3.0 and 5.1 seconds against a target of five.
+The claims pilot in `docs/PLAN.md`, the harness in `docs/PLAN_HARNESS.md` and the durable state work in `docs/PLAN_DURABLE.md` are built: all six phases of each. A few live checks in `docs/PLAN_DURABLE.md` are still open: the Langfuse checks wait for working keys in `.env` (the current ones are refused with 401), and the sign-off showed as paid in 3.0 and 5.1 seconds against a target of five.
 
 ## Running it
 

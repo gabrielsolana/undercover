@@ -1,7 +1,10 @@
 import { defineConfig } from "@playwright/test";
+import { AGENT_STAND_IN as AGENT } from "./e2e/api";
 
 // The tests run their own backend and dashboard, on their own ports and
-// database, so they never touch the servers started by `npm run dev`.
+// database, so they never touch the servers started by `npm run dev`. A
+// stand-in takes the place of the agent's service, so a sign-off never
+// reaches the real one.
 export default defineConfig({
   testDir: "e2e",
   outputDir: "e2e/test-results",
@@ -9,11 +12,20 @@ export default defineConfig({
   use: { baseURL: "http://localhost:5174" },
   webServer: [
     {
+      command: "node e2e/agent-stand-in.ts",
+      url: `${AGENT}/health`,
+      env: { PORT: new URL(AGENT).port },
+    },
+    {
       command:
         "uv run -m backend.seed && uv run -m uvicorn backend.main:app --port 8001",
       url: "http://127.0.0.1:8001/api/health",
       // An empty DATABASE_URL keeps the tests on SQLite, even if the shell has one.
-      env: { DATABASE_URL: "", UNDERCOVER_DB: "e2e/undercover.db" },
+      env: {
+        DATABASE_URL: "",
+        UNDERCOVER_DB: "e2e/undercover.db",
+        UNDERCOVER_AGENT: AGENT,
+      },
     },
     {
       command: "npx vite dashboard --port 5174 --strictPort",

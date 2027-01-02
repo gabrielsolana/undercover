@@ -3,6 +3,10 @@ import { money, time } from "../format";
 import { DecisionChip } from "./Chips";
 import { SignOffForm } from "./SignOffForm";
 
+function signedOff(by: string | null, at: string | null): string {
+  return by && at ? `signed off by ${by} at ${time(at)}` : "";
+}
+
 function progress(claim: Claim): string {
   if (claim.status === "in_progress")
     return "The agent is working on this claim.";
@@ -35,10 +39,17 @@ export function DecisionPanel({
           <p className="small muted">Decided at {time(decision.decided_at)}</p>
         </>
       )}
+      {decision?.signed_off_by && !payment && (
+        <p className="payment">
+          {`Payment ${signedOff(decision.signed_off_by, decision.signed_off_at)}. `}
+          The agent is paying it.
+        </p>
+      )}
       {payment && (
         <p className="payment">
           Paid <span className="mono">{money(payment.amount)}</span>
-          {payment.signed_off_by && `, signed off by ${payment.signed_off_by}`}
+          {payment.signed_off_by &&
+            `, ${signedOff(payment.signed_off_by, payment.signed_off_at)}`}
         </p>
       )}
       {decision?.decision === "approve" &&

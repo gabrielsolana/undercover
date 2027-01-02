@@ -3,6 +3,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from backend import agent_service
 from backend.database import seed
 from backend.main import app
 
@@ -20,3 +21,12 @@ def database(tmp_path, monkeypatch):
 @pytest.fixture
 def client():
     return TestClient(app)
+
+
+@pytest.fixture(autouse=True)
+def agent_told(monkeypatch):
+    """Keep the claims the backend tells the agent's service to resume, in place
+    of telling it."""
+    told = []
+    monkeypatch.setattr(agent_service, "resume_claim", told.append)
+    return told

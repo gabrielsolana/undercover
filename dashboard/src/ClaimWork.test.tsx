@@ -7,6 +7,7 @@ import {
 } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Claim, Decision, Handler, Step } from "./api";
+import { time } from "./format";
 import {
   Refusal,
   type Routes,
@@ -87,6 +88,8 @@ const approval: Decision = {
   section: "Section 5, Baggage and Personal Effects",
   reason: "The suitcase was lost by the carrier.",
   decided_at: decidedAt,
+  signed_off_by: null,
+  signed_off_at: null,
 };
 
 const approved: Claim = {
@@ -94,7 +97,12 @@ const approved: Claim = {
   status: "decided",
   thread_id: "t-1",
   decision: approval,
-  payment: { amount: 420, paid_at: decidedAt, signed_off_by: null },
+  payment: {
+    amount: 420,
+    paid_at: decidedAt,
+    signed_off_by: null,
+    signed_off_at: null,
+  },
 };
 
 const held: Claim = {
@@ -102,6 +110,17 @@ const held: Claim = {
   status: "waiting_for_sign_off",
   decision: { ...approval, payout: 1350 },
   payment: null,
+};
+
+const signedOff: Claim = {
+  ...held,
+  status: "in_progress",
+  decision: {
+    ...approval,
+    payout: 1350,
+    signed_off_by: "Dana Whitfield",
+    signed_off_at: decidedAt,
+  },
 };
 
 it("says when the agent hasn't started", async () => {
@@ -253,15 +272,6 @@ it("lets a handler sign off a held payment", async () => {
   expect(await within(select).findByText("Dana Whitfield")).toBeDefined();
   expect(within(select).queryByText("Sam Trainee")).toBeNull();
 
-  const signedOff: Claim = {
-    ...held,
-    status: "decided",
-    payment: {
-      amount: 1350,
-      paid_at: decidedAt,
-      signed_off_by: "Dana Whitfield",
-    },
-  };
   routes["POST /api/claims/CLM-1002/sign-off"] = signedOff;
   fireEvent.change(select, { target: { value: "HND-01" } });
   routes["GET /api/claims/CLM-1002"] = signedOff;
@@ -269,13 +279,31 @@ it("lets a handler sign off a held payment", async () => {
 
   const payment = await panel.findByText(/signed off by Dana Whitfield/);
   expect(payment.textContent).toBe(
-    "Paid $1,350.00, signed off by Dana Whitfield",
+    `Payment signed off by Dana Whitfield at ${time(decidedAt)}. The agent is paying it.`,
   );
   const [, init] = fetchMock.mock.calls.find(
     ([path, request]) =>
       path === "/api/claims/CLM-1002/sign-off" && request?.method === "POST",
   ) ?? [undefined, undefined];
   expect(init?.body).toBe(JSON.stringify({ handler_id: "HND-01" }));
+});
+
+it("shows who signed off a payment once the agent has paid it", async () => {
+  showClaim({
+    ...signedOff,
+    status: "decided",
+    payment: {
+      amount: 1350,
+      paid_at: decidedAt,
+      signed_off_by: "Dana Whitfield",
+      signed_off_at: decidedAt,
+    },
+  });
+  const panel = await decisionPanel();
+  expect(panel.getByText(/^Paid/).textContent).toBe(
+    `Paid $1,350.00, signed off by Dana Whitfield at ${time(decidedAt)}`,
+  );
+  expect(panel.queryByText(/The agent is paying it/)).toBeNull();
 });
 
 it("shows why a sign-off was refused", async () => {

@@ -129,14 +129,14 @@ The agent has four parts, with the graph's nodes in place of the middleware:
 
 ### Dashboard
 
-- A claim's decision panel shows "Signed off by Dana Whitfield on ..." once signed off. While the claim is in progress after a sign-off, it also says the agent is paying it. Once paid, it shows "Paid $1,350.00, signed off by Dana Whitfield" with the time.
+- A claim's decision panel shows "Payment signed off by Dana Whitfield at ... The agent is paying it." once signed off and before it is paid. Once paid, it shows "Paid $1,350.00, signed off by Dana Whitfield" with the time.
 - The sign-off form is unchanged, apart from its result: the claim goes to In progress, not Decided.
 - `api.ts` gains the new fields on `Decision` and `Payment`.
 
 ### End-to-end tests
 
 - Playwright's backend gets `UNDERCOVER_AGENT=http://127.0.0.1:8003` and no `.env`.
-- A stand-in for the agent's service, `e2e/agent-stand-in.mjs`, runs on port 8003. It keeps the resume requests it gets and lists them at `GET /requests`. So the tests never reach the service `npm run dev` starts.
+- A stand-in for the agent's service, `e2e/agent-stand-in.ts`, run by Node, which strips its types,, runs on port 8003. It keeps the resume requests it gets and lists them at `GET /requests`. So the tests never reach the service `npm run dev` starts.
 - The sign-off test signs off `CLM-1020` on the dashboard. It checks that the claim shows In progress with the handler, and that the stand-in got `POST /claims/CLM-1020/resume`. Then it stands in for the agent by paying through the API, and sees Paid with the handler.
 
 ### How the criteria are checked
@@ -190,16 +190,16 @@ Move the backend to SQLAlchemy Core, with Supabase when `DATABASE_URL` is set an
 
 Sign-off records who and when and no longer pays. A repeated decision or payment counts as done, and the backend tells the agent's service after a sign-off. The dashboard shows the sign-off.
 
-- [ ] pytest: an approval over the limit is `waiting_for_sign_off`. `pay_claim` on it returns 403, and so it does on any approval over the limit without a sign-off, whatever its state
-- [ ] pytest: `sign_off_claim` records the handler and the time on the decision, moves the claim to `in_progress`, and pays nothing. A handler who can't approve over the limit gets 403, and a claim not waiting for sign-off gets 409
-- [ ] pytest: after a sign-off, `pay_claim` with the payout pays it, moves the claim to `decided`, and the payment shows the handler and the sign-off time
-- [ ] pytest: the same decision and payout recorded again returns 200 and leaves one decision. A different decision or payout returns 409 and changes nothing
-- [ ] pytest: the same payment again returns 200 with the first payment, leaving one payment. A different amount returns 422
-- [ ] pytest: a sign-off calls the agent-service function once with the claim id, after the sign-off is saved: the claim read inside the call is already signed off. When the function can't reach the service, the sign-off still returns 200 and stands
-- [ ] vitest: the decision panel shows "Signed off by Dana Whitfield" and the agent paying it while in progress, and "Paid $1,350.00, signed off by Dana Whitfield" with the time once paid
-- [ ] e2e: the sign-off test passes with the stand-in on port 8003, which got `POST /claims/CLM-1020/resume`
-- [ ] The OpenAPI test passes
-- [ ] `npm run check` passes with `.env` moved out of the way
+- [x] pytest: an approval over the limit is `waiting_for_sign_off`. `pay_claim` on it returns 403, and so it does on any approval over the limit without a sign-off, whatever its state
+- [x] pytest: `sign_off_claim` records the handler and the time on the decision, moves the claim to `in_progress`, and pays nothing. A handler who can't approve over the limit gets 403, and a claim not waiting for sign-off gets 409
+- [x] pytest: after a sign-off, `pay_claim` with the payout pays it, moves the claim to `decided`, and the payment shows the handler and the sign-off time
+- [x] pytest: the same decision and payout recorded again returns 200 and leaves one decision. A different decision or payout returns 409 and changes nothing
+- [x] pytest: the same payment again returns 200 with the first payment, leaving one payment. A different amount returns 422
+- [x] pytest: a sign-off calls the agent-service function once with the claim id, after the sign-off is saved: the claim read inside the call is already signed off. When the function can't reach the service, the sign-off still returns 200 and stands
+- [x] vitest: the decision panel shows "Payment signed off by Dana Whitfield" and the agent paying it while in progress, and "Paid $1,350.00, signed off by Dana Whitfield" with the time once paid
+- [x] e2e: the sign-off test passes with the stand-in on port 8003, which got `POST /claims/CLM-1020/resume`
+- [x] The OpenAPI test passes
+- [x] `npm run check` passes with `.env` moved out of the way
 
 ## Phase 5: The claim agent as a graph
 

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { post } from "./api";
+import { AGENT_STAND_IN, post } from "./api";
 
 // These tests stand in for the agent by calling the API through the
 // dashboard's proxy, and watch the claim page update without a reload.
@@ -73,9 +73,26 @@ test("a handler signs off a payout over the limit", async ({
   });
   await page.getByRole("button", { name: "Sign off" }).click();
   await expect(
+    page.locator(".claim-heading").getByText("In progress"),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      /Payment signed off by Dana Whitfield at .+\. The agent is paying it\./,
+    ),
+  ).toBeVisible();
+
+  // The backend told the agent's service, here the stand-in, to pick it up.
+  await expect(async () => {
+    const sent = await request.get(`${AGENT_STAND_IN}/requests`);
+    expect(await sent.json()).toContain("POST /claims/CLM-1020/resume");
+  }).toPass();
+
+  // Standing in for the agent, which pays the claim once it's signed off.
+  await post(request, "/api/claims/CLM-1020/payment", { amount: 1350 });
+  await expect(
     page.locator(".claim-heading").getByText("Decided"),
   ).toBeVisible();
   await expect(
-    page.getByText("Paid $1,350.00, signed off by Dana Whitfield"),
+    page.getByText(/Paid \$1,350\.00, signed off by Dana Whitfield at /),
   ).toBeVisible();
 });
